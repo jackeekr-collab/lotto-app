@@ -123,6 +123,8 @@ textarea{width:100%;min-height:90px}
 .pbar{flex:1;height:8px;background:var(--panel);border-radius:4px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--mute)}
 .prank div:first-child .pbar i{background:var(--up)}.prank div:last-child .pbar i{background:var(--dn)}
 #pheat rect{cursor:pointer}
+.subtabs{display:flex;gap:0;margin:4px 0 8px;border:2px solid var(--ink);border-radius:12px;overflow:hidden;width:max-content;max-width:100%}
+.subtab{border:0;border-radius:0;background:var(--bg);font-weight:700}.subtab.on{background:var(--ink);color:var(--bg)}
 .pcard.alert{background:color-mix(in srgb,var(--acc) 8%,var(--bg));border-color:var(--acc)}
 .big2{font-size:15px}.big2 b{font-size:30px;line-height:1.1;margin-right:4px}.pcard.alert .big2 b{color:var(--acc)}
 .ptt td,.ptt th{text-align:center}.ptt td:last-child,.ptt th:last-child{text-align:left;color:var(--mute)}
@@ -212,6 +214,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <div class="row"><label for="pwg">짝꿍 1쌍마다 가산점</label><div class="in"><input type="number" id="pwg" min="0" max="5" step="0.5" value="1"></div></div>
 <div class="row"><label for="pbmax">조합 하나에 안짝꿍 쌍 최대 (고정수끼리 쌍은 빼고 셈)</label><div class="in"><input type="number" id="pbmax" min="0" max="15" value="1">쌍</div></div>
 <div class="row"><label for="pwb">안짝꿍 1쌍마다 감점</label><div class="in"><input type="number" id="pwb" min="0" max="10" step="0.5" value="2"></div></div>
+<h3>파트 나누는 방법 (아래 두 항목에 적용)</h3>
+<div class="row"><label for="dmode">파트 기준</label><div class="in"><select id="dmode"><option value="z" selected>정규분포 구간 (σ)</option><option value="q">같은 개수씩 (7~8개)</option></select></div></div>
 <h3>연속 미출현 파트 가점</h3>
 <label class="chk"><input type="checkbox" id="pmon">‘출현 분포’ 탭의 분포 기준 회차로 나눈 파트 중</label>
 <div class="row"><label for="pmk">연속으로 안 나온 회차가</label><div class="in"><input type="number" id="pmk" min="1" max="20" value="2">회 이상이면</div></div>
@@ -284,7 +288,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <p class="note" style="margin-top:0">1~45번이 기준 회차까지 몇 번 나왔는지를 정규분포 기준으로 6개 파트로 나눕니다. 막대 색은 파트, 검은 곡선은 같은 평균·표준편차의 정규분포입니다.</p>
 <div class="asofbar"><label>기준 회차 <input type="number" class="asof" id="asof-d" min="30" aria-label="기준 회차"></label><button type="button" data-as="-10">◀◀ 10회</button><button type="button" data-as="-1">◀ 1회</button><button type="button" data-as="1">1회 ▶</button><button type="button" data-as="10">10회 ▶▶</button><button type="button" data-as="latest">최신으로</button></div>
 <div class="nextres"></div>
-<div class="ctrls"><label>나누는 방법 <select id="dmode"><option value="z" selected>정규분포 구간 (-2σ, -1σ, 평균, +1σ, +2σ)</option><option value="q">같은 개수씩 (6분위)</option></select></label></div>
+<div class="subtabs" role="tablist"><button type="button" class="subtab" data-m="z" role="tab">정규분포 구간 (σ로 나눔)</button><button type="button" class="subtab" data-m="q" role="tab">같은 개수씩 (7~8개)</button></div>
+<p class="note" id="dmdesc" style="margin:0 0 8px"></p>
 <p id="dsum" style="font-weight:700;margin:4px 0 8px"></p>
 <div class="card"><svg id="dchart"></svg></div>
 <div class="parts" id="dparts"></div>
@@ -344,7 +349,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="data.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

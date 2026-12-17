@@ -51,7 +51,7 @@ function scores(n){
   const zh=z('rec'),zb=z('def'),zc=z('gap'),ze=z('up'),wh=num('wh'),wb=num('wb'),wc=num('wc'),we=num('we');
   const pt=partsOf(all,$('dmode').value).part,wp=[1,2,3,4,5,6].map(i=>num('wp'+i));
   let mb=Array(6).fill(0);
-  if($('pmon').checked){const T=partTrack(baseIdx(n-1),n-1),ms=Math.max(1,Math.round(num('pmk'))),mw=num('pmw');if(T)for(let p=0;p<6;p++)if(T.k[p]&&T.streak[p]>=ms)mb[p]=mw;
+  if($('pmon').checked){const T=partTrack(baseIdx(n-1),n-1,$('dmode').value),ms=Math.max(1,Math.round(num('pmk'))),mw=num('pmw');if(T)for(let p=0;p<6;p++)if(T.k[p]&&T.streak[p]>=ms)mb[p]=mw;
     for(let x=1;x<=45;x++)raw[x].mpart=T?T.part[x]:-1}
   for(let x=1;x<=45;x++){raw[x].part=pt[x];raw[x].s=wh*zh[x-1]+wb*zb[x-1]+wc*zc[x-1]+we*ze[x-1]+wp[pt[x]]+(raw[x].mpart>=0&&raw[x].mpart!=null?mb[raw[x].mpart]:0)}
   return raw;
@@ -335,16 +335,16 @@ function partsOf(cnt,mode){
 // 분포 기준 회차(고정): 그 회차까지 누적으로 파트 소속을 정함. len = 쓸 수 있는 회차 수
 function baseIdx(len){const v=parseInt($('pbase').value,10);return isNaN(v)?Math.max(30,len-30):Math.max(30,Math.min(len,v))}
 // draws[0..base-1]로 파트를 정하고, base+1 ~ end 회차의 파트별 출현 수를 셈
-function partTrack(base,end){
+function partTrack(base,end,mode){
   if(base>=end)return null;
   const cnt=Array(46).fill(0);for(let i=0;i<base;i++)for(const x of draws[i].nums)cnt[x]++;
-  const{part}=partsOf(cnt,$('dmode').value),k=Array(6).fill(0);for(let x=1;x<=45;x++)k[part[x]]++;
+  const{part}=partsOf(cnt,mode||$('dmode').value),k=Array(6).fill(0);for(let x=1;x<=45;x++)k[part[x]]++;
   const rows=[];for(let i=base;i<end;i++){const c=Array(6).fill(0);for(const x of draws[i].nums)c[part[x]]++;rows.push({n:draws[i].n,c})}
   const streak=Array(6).fill(0);for(let p=0;p<6;p++){for(let i=rows.length-1;i>=0&&rows[i].c[p]===0;i--)streak[p]++}
   return{part,k,rows,streak,base};
 }
 function renderTrack(){
-  const end=CD.length,base=baseIdx(end),T=partTrack(base,end),rn=clampInt('ptn',5,200,20);
+  const end=CD.length,base=baseIdx(end),T=partTrack(base,end,distMode),rn=clampInt('ptn',5,200,20);
   $('pbase').placeholder=`${Math.max(30,end-30)} (자동)`;
   if(!T){$('ptsum').innerHTML='';$('pttab').innerHTML=`<tr><td colspan="8">분포 기준 회차를 ${end}회보다 앞으로 잡아 주세요.</td></tr>`;return}
   const nx=ASOF==null?null:draws[ASOF];
@@ -365,8 +365,12 @@ function renderTrack(){
   $('pttab').innerHTML=ord.map(r=>`<tr><td>${acc>1?`${Math.max(1,r.n-acc+1)}~${r.n}회`:r.n+'회'}</td>${r.c.map((v,p)=>{const e=ex(p)*acc;return `<td class="${v===0?(e>=0.5?'z0 strong':'z0'):''}" style="${v?`background:color-mix(in srgb,${PCOL[p]} ${Math.min(90,Math.round(v/Math.max(e,0.3)*35))}%,transparent)`:''}">${v}</td>`}).join('')}<td>${draws[r.n-1].nums.join(' ')}</td></tr>`).join('');
   applySort($('pttab').closest('table'));
 }
+let distMode=LS.get('lotto-distmode','z');
+document.querySelectorAll('.subtab').forEach(b=>b.addEventListener('click',()=>{distMode=b.dataset.m;LS.set('lotto-distmode',distMode);render()}));
 function renderDist(){
-  const mode=$('dmode').value,cnt=Array(46).fill(0);for(const d of CD)for(const x of d.nums)cnt[x]++;
+  document.querySelectorAll('.subtab').forEach(b=>{const on=b.dataset.m===distMode;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+  $('dmdesc').textContent=distMode==='z'?'평균과 표준편차로 -2σ, -1σ, 평균, +1σ, +2σ에서 잘라 6파트로 나눕니다. 가운데 파트에 번호가 몰리고 양 끝 파트는 번호가 적습니다.':'출현 횟수 순으로 줄 세워 7~8개씩 6파트로 나눕니다. 파트마다 번호 수가 비슷해서 파트끼리 비교하기 쉽습니다.';
+  const mode=distMode,cnt=Array(46).fill(0);for(const d of CD)for(const x of d.nums)cnt[x]++;
   const{part,mu,sd,cuts}=partsOf(cnt,mode),nx=ASOF==null?null:draws[ASOF],nset=new Set(nx?nx.nums:[]);
   $('dsum').textContent=`${CD.length}회까지 번호당 평균 ${mu.toFixed(1)}회, 표준편차 ${sd.toFixed(1)}회 · 최소 ${Math.min(...cnt.slice(1))}회, 최대 ${Math.max(...cnt.slice(1))}회`;
   // 히스토그램 + 정규곡선
