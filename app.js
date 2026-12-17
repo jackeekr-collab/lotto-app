@@ -12,7 +12,7 @@ let seed=Date.now(),s0=seed,lastGames=[];
 const KEND=[4,5,5,5,5,5,4,4,4,4];
 
 function valid(d){const s=new Set(d.nums);return d.nums.length===6&&s.size===6&&d.nums.every(x=>Number.isInteger(x)&&x>=1&&x<=45)&&Number.isInteger(d.b)&&d.b>=1&&d.b<=45&&!s.has(d.b)}
-function build(){
+function build(){if(typeof Z!=='undefined'){Z.trend=null;Z.candle=null}
   const m=new Map(base.map(d=>[d.n,d]));
   for(const d of extra)m.set(d.n,{n:d.n,nums:[...d.nums].sort((a,b)=>a-b),b:d.b});
   draws=[];for(let n=1;m.has(n);n++)draws.push(m.get(n));
@@ -34,7 +34,7 @@ const RULES=[
 ];
 let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
-const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','trwin','trrange','trma','cend','cunit','crange'];
+const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','trwin','trrange','trsize','cend','cunit','crange'];
 function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
 function saveSettings(){const s={};for(const id of SET_IDS){const e=$(id);if(e)s[id]=e.type==='checkbox'?e.checked:e.value}LS.set('lotto-settings',s)}
 
@@ -121,53 +121,105 @@ function ticks(lo,hi,n){const r=hi-lo||1,raw=r/n,p=10**Math.floor(Math.log10(raw
 const path=(pts)=>{let d='',pen=false;for(const p of pts){if(p==null||p[1]==null||isNaN(p[1])){pen=false;continue}d+=(pen?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1);pen=true}return d};
 const f2=v=>(v>=0?'+':'')+v.toFixed(2);
 
+/* ---------------- 이평선 목록 · 확대/축소 ---------------- */
+const PAL={trend:['#d64545','#2f6fd6','#e89a2c','#2a9d8f','#8a63c7','#c2185b','#6d4c41','#0097a7'],candle:['#e89a2c','#2a9d8f','#8a63c7','#c2185b','#6d4c41','#0097a7','#7cb342','#5d4037']};
+const MA={trend:LS.get('lotto-ma-trend',[5,9]),candle:LS.get('lotto-ma-candle',[5,20,60])};
+const maColor=(k,i)=>PAL[k][i%PAL[k].length];
+function renderMaList(k){
+  const box=document.querySelector(`.malist[data-k="${k}"]`);
+  box.innerHTML=`<b>이평선</b>`+MA[k].map((p,i)=>`<span class="chip" style="--c:${maColor(k,i)}"><i></i>${p}이평<button type="button" data-del="${i}" aria-label="${p}이평 빼기">×</button></span>`).join('')+
+    `<input type="number" min="2" max="500" placeholder="기간" aria-label="추가할 이평 기간" id="manew-${k}"><button type="button" data-add="1">이평선 추가</button>`;
+}
+document.querySelectorAll('.malist').forEach(box=>{const k=box.dataset.k;
+  box.addEventListener('click',e=>{const d=e.target.closest('[data-del]'),a=e.target.closest('[data-add]');
+    if(d){MA[k].splice(+d.dataset.del,1)}else if(a){const v=parseInt($('manew-'+k).value,10);if(!(v>=2&&v<=500)||MA[k].includes(v))return;MA[k].push(v)}else return;
+    LS.set('lotto-ma-'+k,MA[k]);renderMaList(k);render()});
+  box.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();box.querySelector('[data-add]').click()}});
+});
+// 보이는 구간: {span, end} (회차 인덱스)
+const Z={trend:null,candle:null};
+const zMin=k=>k==='candle'?Math.max(10,clampInt('cunit',1,100,5)*3):10;
+function clampInt(id,lo,hi,d){const v=parseInt($(id).value,10);return isNaN(v)?d:Math.max(lo,Math.min(hi,v))}
+function zwin(k){const n=draws.length;let z=Z[k];
+  if(!z)z=Z[k]={span:k==='trend'?clampInt('trrange',10,n,110):clampInt('crange',10,n,300),end:n-1};
+  z.span=Math.max(Math.min(zMin(k),n),Math.min(n,z.span));z.end=Math.max(z.span-1,Math.min(n-1,z.end));
+  const end=Math.round(z.end),span=Math.round(z.span);return{start:end-span+1,end,span}}
+function zoomAt(k,f,frac){const w=zwin(k),z=Z[k];const anchor=w.start+frac*(w.span-1);z.span=z.span*f;z.span=Math.max(Math.min(zMin(k),draws.length),Math.min(draws.length,z.span));z.end=anchor-frac*(z.span-1)+(z.span-1);sched(k)}
+function panBy(k,dfrac){const z=Z[k];zwin(k);z.end-=dfrac*z.span;sched(k)}
+const pend={};
+function sched(k){if(pend[k])return;pend[k]=requestAnimationFrame(()=>{pend[k]=0;if(view===k)(k==='trend'?renderTrend:drawCandle)()})}
+document.querySelectorAll('.zbar').forEach(b=>b.addEventListener('click',e=>{const t=e.target.closest('[data-z]');if(!t)return;const k=b.dataset.k,z=t.dataset.z;
+  if(z==='in')zoomAt(k,1/1.5,1);else if(z==='out')zoomAt(k,1.5,1);else{Z[k]=null;if(z==='all'){zwin(k);Z[k].span=draws.length}sched(k)}}));
+// geo(): {l, w, W} plot left/width and total width in svg units
+function attachZoom(svg,k,geo){
+  if(svg._z)return;svg._z=1;
+  const pts=new Map();let last=0,pinch=null;
+  const frac=x=>{const r=svg.getBoundingClientRect(),g=geo();return Math.max(0,Math.min(1,((x-r.left)*g.W/r.width-g.l)/g.w))};
+  svg.addEventListener('wheel',ev=>{ev.preventDefault();zoomAt(k,ev.deltaY>0?1.15:1/1.15,frac(ev.clientX))},{passive:false});
+  svg.addEventListener('pointerdown',ev=>{try{svg.setPointerCapture(ev.pointerId)}catch(e){}pts.set(ev.pointerId,ev.clientX);last=ev.clientX;
+    if(pts.size===2){const[a,b]=[...pts.values()];const w=zwin(k);pinch={d:Math.abs(a-b)||1,w,f:frac((a+b)/2)}}});
+  svg.addEventListener('pointermove',ev=>{if(!pts.has(ev.pointerId))return;pts.set(ev.pointerId,ev.clientX);
+    if(pts.size>=2&&pinch){const[a,b]=[...pts.values()],d=Math.abs(a-b)||1,z=Z[k];const anchor=pinch.w.start+pinch.f*(pinch.w.span-1);
+      z.span=Math.max(Math.min(zMin(k),draws.length),Math.min(draws.length,pinch.w.span*pinch.d/d));z.end=anchor+(1-pinch.f)*(z.span-1);sched(k)}
+    else{const r=svg.getBoundingClientRect(),g=geo();const dx=(ev.clientX-last)*g.W/r.width/g.w;last=ev.clientX;if(dx)panBy(k,dx)}});
+  const up=ev=>{pts.delete(ev.pointerId);if(pts.size<2)pinch=null;if(pts.size)last=[...pts.values()][0]};
+  svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+}
+function xTicks(start,end,W,l,r){const nx=Math.max(2,Math.floor((W-l-r)/80));const out=[];for(let k=0;k<=nx;k++)out.push(Math.round(start+(end-start)*k/nx));return out}
+
 /* ---------------- 끝수 이평 크로스 ---------------- */
 function renderTrend(){
-  const win=+$('trwin').value,range=+$('trrange').value,[S,L]=$('trma').value.split(',').map(Number);
-  $('trS').textContent=S+'이평';$('trL').textContent=L+'이평';
-  const ec=endCounts(),n=draws.length,start=Math.max(1,n-range);
+  const win=clampInt('trwin',1,100,3),cols=+$('trsize').value,mas=MA.trend,S=mas[0],L=mas[1];
+  $('trends').style.setProperty('--cols',cols);
+  $('trlegend').innerHTML=`<span><span class="sw" style="background:var(--mute)"></span>${win===1?'회차별 출현 수':win+'회 누적 출현 수'}(점선)</span>`+mas.map((p,i)=>`<span><span class="sw" style="background:${maColor('trend',i)}"></span>${p}이평</span>`).join('')+(mas.length>=2?`<span>▲ 골든크로스 · ▼ 데드크로스 (${S}·${L}이평)</span>`:'');
+  const ec=endCounts(),n=draws.length,{start,end}=zwin('trend');
   const box=$('trends');
-  if(box.children.length!==10)box.innerHTML=Array.from({length:10},(_,e)=>`<div class="tcard"><div class="h"><b></b><span></span></div><svg></svg></div>`).join('');
+  if(box.children.length!==10)box.innerHTML=Array.from({length:10},()=>`<div class="tcard"><div class="h"><b></b><span></span></div><svg class="zoomable"></svg></div>`).join('');
+  const H=cols===1?320:cols===2?240:170,m={l:28,r:10,t:12,b:22};
   [...box.children].forEach((card,e)=>{
-    const v=rollSum(ec.map(c=>c[e]),win),a=sma(v,S),b=sma(v,L);
-    const cross=i=>{const a0=a[i-1],b0=b[i-1],a1=a[i],b1=b[i];if([a0,b0,a1,b1].some(x=>x==null))return null;return a0<=b0&&a1>b1?'g':a0>=b0&&a1<b1?'d':null};
+    const v=rollSum(ec.map(c=>c[e]),win),lines=mas.map(p=>sma(v,p)),a=lines[0]||[],b=lines[1]||[];
+    const cross=i=>{if(mas.length<2||i<1)return null;const a0=a[i-1],b0=b[i-1],a1=a[i],b1=b[i];if([a0,b0,a1,b1].some(x=>x==null))return null;return a0<=b0&&a1>b1?'g':a0>=b0&&a1<b1?'d':null};
     let lastC=null;for(let i=n-1;i>0&&!lastC;i--){const t=cross(i);if(t)lastC={i,t}}
-    const aN=a[n-1],bN=b[n-1];
     card.querySelector('b').textContent=`${e}끝 (${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===e).join('·')})`;
-    const st=card.querySelector('span');st.className=aN>bN?'g':aN<bN?'d':'';
-    st.textContent=(aN>bN?`${S}이평 > ${L}이평`:aN<bN?`${S}이평 < ${L}이평`:'두 이평 같음')+(lastC?` · 마지막 ${lastC.t==='g'?'골든':'데드'}크로스 ${draws[lastC.i].n}회`:'');
-    const svg=card.querySelector('svg'),W=Math.max(svg.clientWidth||card.clientWidth-20,240),H=150,m={l:26,r:8,t:12,b:20};
-    let ymax=1;for(let i=start;i<n;i++)if(v[i]>ymax)ymax=v[i];
-    const T=ticks(0,ymax,3),X=i=>m.l+(i-start)/(Math.max(1,n-1-start))*(W-m.l-m.r),Y=t=>H-m.b-(t/T.hi)*(H-m.t-m.b);
+    const st=card.querySelector('span');
+    if(mas.length>=2){const aN=a[n-1],bN=b[n-1];st.className=aN>bN?'g':aN<bN?'d':'';
+      st.textContent=(aN>bN?`${S}이평 > ${L}이평`:aN<bN?`${S}이평 < ${L}이평`:'두 이평 같음')+(lastC?` · 마지막 ${lastC.t==='g'?'골든':'데드'}크로스 ${draws[lastC.i].n}회`:'')}
+    else{st.className='';st.textContent=''}
+    const svg=card.querySelector('svg'),W=Math.max(svg.clientWidth||card.clientWidth-20,240);
+    let ymax=1;for(let i=start;i<=end;i++){if(v[i]>ymax)ymax=v[i];for(const Ln of lines)if(Ln[i]>ymax)ymax=Ln[i]}
+    const T=ticks(0,ymax,cols===1?5:3),X=i=>m.l+(i-start)/Math.max(1,end-start)*(W-m.l-m.r),Y=t=>H-m.b-(t/T.hi)*(H-m.t-m.b);
     let s=T.out.map(t=>`<line class="gridl" x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-4}" y="${Y(t)+4}" text-anchor="end">${t}</text>`).join('');
-    const nx=Math.max(2,Math.floor(W/80));for(let k=0;k<=nx;k++){const i=Math.round(start+(n-1-start)*k/nx);s+=`<text x="${X(i)}" y="${H-4}" text-anchor="${k===0?'start':k===nx?'end':'middle'}">${draws[i].n}회</text>`}
-    const idx=[];for(let i=start;i<n;i++)idx.push(i);
+    const xt=xTicks(start,end,W,m.l,m.r);xt.forEach((i,k)=>{s+=`<text x="${X(i)}" y="${H-4}" text-anchor="${k===0?'start':k===xt.length-1?'end':'middle'}">${draws[i].n}회</text>`});
+    const idx=[];for(let i=start;i<=end;i++)idx.push(i);
     s+=`<path d="${path(idx.map(i=>[X(i),v[i]==null?null:Y(v[i])]))}" fill="none" stroke="var(--mute)" stroke-width="1" stroke-dasharray="3 3"/>`;
-    if(range<=200)s+=idx.filter(i=>v[i]!=null).map(i=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(v[i]).toFixed(1)}" r="1.8" fill="var(--mute)"/>`).join('');
-    s+=`<path d="${path(idx.map(i=>[X(i),a[i]==null?null:Y(a[i])]))}" fill="none" stroke="var(--up)" stroke-width="2"/>`;
-    s+=`<path d="${path(idx.map(i=>[X(i),b[i]==null?null:Y(b[i])]))}" fill="none" stroke="var(--dn)" stroke-width="2"/>`;
-    for(const i of idx){const t=cross(i);if(t)s+=`<text x="${X(i)}" y="${t==='g'?Y(a[i])-6:Y(a[i])+13}" text-anchor="middle" style="fill:var(--${t==='g'?'up':'dn'})">${t==='g'?'▲':'▼'}</text>`}
-    s+=`<line class="hair" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" opacity="0"/><rect x="${m.l}" y="0" width="${W-m.l-m.r}" height="${H}" fill="transparent"/>`;
+    if(end-start<=220)s+=idx.filter(i=>v[i]!=null).map(i=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(v[i]).toFixed(1)}" r="${cols===1?2.4:1.8}" fill="var(--mute)"/>`).join('');
+    lines.forEach((Ln,j)=>{s+=`<path d="${path(idx.map(i=>[X(i),Ln[i]==null?null:Y(Ln[i])]))}" fill="none" stroke="${maColor('trend',j)}" stroke-width="${j<2?2:1.5}"/>`});
+    for(const i of idx){const t=cross(i);if(t)s+=`<text x="${X(i)}" y="${t==='g'?Y(a[i])-6:Y(a[i])+13}" text-anchor="middle" style="fill:${maColor('trend',t==='g'?0:1)};font-size:${cols===1?13:11}px">${t==='g'?'▲':'▼'}</text>`}
+    s+=`<line class="hair" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" opacity="0"/>`;
     svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML=s;
     const hair=svg.querySelector('.hair');
-    svg.onpointermove=ev=>{const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width;const i=Math.max(start,Math.min(n-1,Math.round(start+(px-m.l)/(W-m.l-m.r)*(n-1-start))));
+    attachZoom(svg,'trend',()=>({l:m.l,w:W-m.l-m.r,W}));
+    svg.onpointermove=ev=>{if(ev.buttons)return hideTip();const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width;const i=Math.max(start,Math.min(end,Math.round(start+(px-m.l)/(W-m.l-m.r)*(end-start))));
       hair.setAttribute('x1',X(i));hair.setAttribute('x2',X(i));hair.setAttribute('opacity',.4);const t=cross(i);
-      showTip(ev,`${draws[i].n}회 · ${win===1?'출현':win+'회 누적'} ${v[i]??'—'} · ${S}이평 ${a[i]==null?'—':a[i].toFixed(2)} · ${L}이평 ${b[i]==null?'—':b[i].toFixed(2)}`+(t?(t==='g'?' · 골든크로스':' · 데드크로스'):''))};
+      showTip(ev,`${draws[i].n}회 · ${win===1?'출현':win+'회 누적'} ${v[i]??'—'}`+mas.map((p,j)=>` · ${p}이평 ${lines[j][i]==null?'—':lines[j][i].toFixed(2)}`).join('')+(t?(t==='g'?' · 골든크로스':' · 데드크로스'):''))};
     svg.onpointerleave=()=>{hideTip();hair.setAttribute('opacity',0)};
   });
 }
 
 /* ---------------- 끝수 주식차트 ---------------- */
 function endSeries(ec,e){const E=6*KEND[e]/45;let cum=0;return ec.map((c,i)=>{cum+=c[e]-E;return{n:draws[i].n,c:c[e],v:cum}})}
-function renderCandle(){
-  const e=+$('cend').value,unit=+$('cunit').value,range=+$('crange').value,E=6*KEND[e]/45;
-  const ec=endCounts(),all=endSeries(ec,e);
+function drawCandle(){
+  const e=+$('cend').value,unit=clampInt('cunit',1,100,5),E=6*KEND[e]/45;
+  const ec=endCounts(),all=endSeries(ec,e),{start,end}=zwin('candle');
   const ma=k=>all.map((p,i)=>{if(i<k-1)return null;let s=0;for(let j=i-k+1;j<=i;j++)s+=all[j].v;return s/k});
-  const lines=[[ma(5),'var(--m5)'],[ma(20),'var(--m20)'],[ma(60),'var(--m60)']];
-  const startIdx=range?Math.max(0,all.length-range):0,first=startIdx+((all.length-startIdx)%unit),cs=[];
-  for(let i=first;i+unit<=all.length;i+=unit){const open=i===0?0:all[i-1].v,seg=all.slice(i,i+unit),vals=[open,...seg.map(p=>p.v)];
+  const lines=MA.candle.map((p,i)=>[ma(p),maColor('candle',i),p]);
+  $('clegend').innerHTML=`<span><span class="sw" style="background:var(--up)"></span>양봉(기대보다 많이)</span><span><span class="sw" style="background:var(--dn)"></span>음봉(덜)</span>`+lines.map(L=>`<span><span class="sw" style="background:${L[1]}"></span>${L[2]}회 이평</span>`).join('')+`<span><span class="sw" style="background:var(--mute)"></span>거래량 기대선</span>`;
+  const first=start+((end-start+1)%unit),cs=[];
+  for(let i=first;i+unit-1<=end;i+=unit){const open=i===0?0:all[i-1].v,seg=all.slice(i,i+unit),vals=[open,...seg.map(p=>p.v)];
     cs.push({from:seg[0].n,to:seg[seg.length-1].n,o:open,c:seg[seg.length-1].v,h:Math.max(...vals),l:Math.min(...vals),vol:seg.reduce((a,p)=>a+p.c,0),idx:i+unit-1})}
-  const el=$('cchart'),W=Math.max(el.clientWidth,280),H=400,m={l:40,r:10,t:8,b:22},volH=90,gap=14,priceB=H-m.b-volH-gap;
+  const svg=$('cchart').querySelector('svg'),W=Math.max($('cchart').clientWidth,280),H=Math.max(380,Math.min(560,Math.round(W*0.5))),m={l:40,r:10,t:8,b:22},volH=Math.round(H*0.22),gap=14,priceB=H-m.b-volH-gap;
+  attachZoom(svg,'candle',()=>({l:m.l,w:W-m.l-m.r,W}));
+  if(!cs.length){svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.setAttribute('height',60);svg.innerHTML=`<text x="${W/2}" y="30" text-anchor="middle">보는 기간을 봉 단위보다 길게 해 주세요.</text>`;return}
   let lo=Math.min(...cs.map(c=>c.l)),hi=Math.max(...cs.map(c=>c.h));
   for(const L of lines)for(const c of cs){const v=L[0][c.idx];if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}}
   const T=ticks(lo,hi,5),Y=v=>priceB-(v-T.lo)/(T.hi-T.lo||1)*(priceB-m.t);
@@ -183,12 +235,14 @@ function renderCandle(){
     s+=`<rect x="${X(i)}" width="${bw}" y="${YV(c.vol)}" height="${YV(0)-YV(c.vol)}" fill="${k}" opacity=".55"/>`});
   for(const L of lines)s+=`<path d="${path(cs.map((c,i)=>[CX(i),L[0][c.idx]==null?null:Y(L[0][c.idx])]))}" fill="none" stroke="${L[1]}" stroke-width="1.5"/>`;
   s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${YV(E*unit)}" y2="${YV(E*unit)}" stroke="var(--mute)" stroke-dasharray="4 3" stroke-width="1.5"/>`;
-  s+=`<rect x="${m.l}" y="0" width="${W-m.l-m.r}" height="${H}" fill="transparent"/>`;
-  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}">${s}</svg>`;
-  const svg=el.firstChild;
-  svg.onpointermove=ev=>{const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(cs.length-1,Math.floor((px-m.l)/step))),c=cs[i];
-    showTip(ev,`${c.from===c.to?c.to+'회':c.from+'~'+c.to+'회'} · 시가 ${f2(c.o)} 종가 ${f2(c.c)} 고가 ${f2(c.h)} 저가 ${f2(c.l)} · 출현 ${c.vol}개 (기대 ${(E*unit).toFixed(2)})`)};
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML=s;
+  svg.onpointermove=ev=>{if(ev.buttons)return hideTip();const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(cs.length-1,Math.floor((px-m.l)/step))),c=cs[i];
+    showTip(ev,`${c.from===c.to?c.to+'회':c.from+'~'+c.to+'회'} · 시가 ${f2(c.o)} 종가 ${f2(c.c)} 고가 ${f2(c.h)} 저가 ${f2(c.l)} · 출현 ${c.vol}개 (기대 ${(E*unit).toFixed(2)})`+lines.map(L=>L[0][c.idx]==null?'':` · ${L[2]}이평 ${f2(L[0][c.idx])}`).join(''))};
   svg.onpointerleave=hideTip;
+}
+function renderCandle(){
+  const e=+$('cend').value;drawCandle();
+  const ec=endCounts();
   // minis
   const ser=Array.from({length:10},(_,k)=>endSeries(ec,k));
   const mlo=Math.min(...ser.flat().map(p=>p.v)),mhi=Math.max(...ser.flat().map(p=>p.v));
@@ -227,7 +281,7 @@ addEventListener('hashchange',route);
 let rw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==rw){rw=w;if(view==='trend'||view==='candle')render()}});ro.observe(document.body);
 
 $('cend').innerHTML=Array.from({length:10},(_,k)=>`<option value="${k}">${k}끝 (${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===k).join('·')})</option>`).join('');
-document.addEventListener('input',e=>{if(SET_IDS.includes(e.target.id)){saveSettings();seed=s0;render()}});
+document.addEventListener('input',e=>{if(SET_IDS.includes(e.target.id)){if(e.target.id==='trrange')Z.trend=null;if(e.target.id==='crange'||e.target.id==='cunit')Z.candle=null;saveSettings();seed=s0;render()}});
 document.addEventListener('change',e=>{const r=e.target.dataset?.r;if(r){ruleOn[r]=e.target.checked?1:0;LS.set('lotto-rules',ruleOn);seed=s0;render()}else if(SET_IDS.includes(e.target.id)&&e.target.tagName==='SELECT'){saveSettings();seed=s0;render()}});
 $('grid').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!b)return;const x=+b.dataset.x,m=manual[x];
   if(!m){if(Object.values(manual).filter(v=>v==='fix').length>=5)manual[x]='ex';else manual[x]='fix'}else if(m==='fix')manual[x]='ex';else delete manual[x];
@@ -270,5 +324,5 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('inst
 $('install').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('install').hidden=true};
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-loadSettings();build();route();
+loadSettings();if(+$('crange').value===0)$('crange').value=300;renderMaList('trend');renderMaList('candle');build();route();
 }

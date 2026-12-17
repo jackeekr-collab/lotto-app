@@ -84,7 +84,18 @@ textarea{width:100%;min-height:90px}
 .note{font-size:13px;color:var(--mute)}
 .ctrls{display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:6px}
 .ctrls label{display:flex;gap:8px;align-items:center;font-size:15px}
-.trends{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.trends{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:12px}
+@media(max-width:760px){.trends{grid-template-columns:minmax(0,1fr)}}
+.malist{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
+.malist b{font-size:15px;margin-right:4px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px 0 10px;border-radius:18px;border:1px solid var(--line);font-size:14px;background:var(--bg)}
+.chip i{width:14px;height:4px;border-radius:2px;background:var(--c)}
+.chip button{min-height:32px;width:32px;padding:0;border:0;background:none;font-size:18px;color:var(--mute)}
+.malist input{width:64px}
+.zbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.zbar .note{flex-basis:100%}
+svg.zoomable{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+svg.zoomable:active{cursor:grabbing}
 .tcard,.card{border:1px solid var(--line);border-radius:12px;padding:10px;position:relative}
 .tcard .h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;font-size:14px;margin-bottom:4px}
 .tcard .h span{color:var(--mute);font-size:13px}
@@ -179,11 +190,13 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <h2>끝수 추세: 이동평균 크로스</h2>
 <p class="note" style="margin-top:0">점선은 최근 N회 누적 출현 수, 빨간선은 짧은 이평, 파란선은 긴 이평입니다. ▲ 골든크로스(짧은 이평이 긴 이평을 위로 뚫음), ▼ 데드크로스.</p>
 <div class="ctrls">
-<label>값 <select id="trwin"><option value="1">회차별 출현 수</option><option value="3" selected>최근 3회 누적</option><option value="5">최근 5회 누적</option><option value="10">최근 10회 누적</option></select></label>
-<label>기간 <select id="trrange"><option value="50">최근 50회</option><option value="110" selected>최근 110회</option><option value="200">최근 200회</option><option value="400">최근 400회</option></select></label>
-<label>평균선 <select id="trma"><option value="5,9" selected>5이평 · 9이평</option><option value="5,20">5이평 · 20이평</option><option value="20,60">20이평 · 60이평</option></select></label>
+<label>누적 회차 <input type="number" id="trwin" min="1" max="100" value="3"></label>
+<label>보는 기간 <input type="number" id="trrange" min="10" max="3000" value="110">회</label>
+<label>차트 크기 <select id="trsize"><option value="1">크게 (한 줄에 1개)</option><option value="2" selected>보통 (한 줄에 2개)</option><option value="3">작게 (한 줄에 3개)</option></select></label>
 </div>
-<div class="legend"><span><span class="sw" style="background:var(--mute)"></span>출현 수(점선)</span><span><span class="sw" style="background:var(--up)"></span><span id="trS">5이평</span></span><span><span class="sw" style="background:var(--dn)"></span><span id="trL">9이평</span></span></div>
+<div class="malist" data-k="trend"></div>
+<div class="zbar" data-k="trend"><button type="button" data-z="in">＋ 확대</button><button type="button" data-z="out">－ 축소</button><button type="button" data-z="reset">기간 처음대로</button><span class="note">마우스 휠·두 손가락으로 확대/축소, 좌우로 끌어서 이동. 크로스는 첫째·둘째 이평선 기준입니다.</span></div>
+<div class="legend" id="trlegend"></div>
 <div class="trends" id="trends"></div>
 </div>
 
@@ -192,12 +205,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <p class="note" style="margin-top:0">끝수별로 기대보다 몇 개 더(덜) 나왔는지를 누적해 주가처럼 그렸습니다. 회차마다 출현 수에서 기대값(끝수 1~5는 0.667개, 0·6~9는 0.533개)을 빼서 더합니다. 보너스번호는 뺐습니다.</p>
 <div class="ctrls">
 <label>끝수 <select id="cend"></select></label>
-<label>봉 <select id="cunit"><option value="1">1회봉</option><option value="5" selected>5회봉</option><option value="10">10회봉</option></select></label>
-<label>기간 <select id="crange"><option value="100">최근 100회</option><option value="300" selected>최근 300회</option><option value="600">최근 600회</option><option value="0">전체</option></select></label>
+<label>봉 단위 <input type="number" id="cunit" min="1" max="100" value="5">회</label>
+<label>보는 기간 <input type="number" id="crange" min="10" max="3000" value="300">회</label>
 </div>
+<div class="malist" data-k="candle"></div>
+<div class="zbar" data-k="candle"><button type="button" data-z="in">＋ 확대</button><button type="button" data-z="out">－ 축소</button><button type="button" data-z="reset">기간 처음대로</button><button type="button" data-z="all">전체 회차</button><span class="note">마우스 휠·두 손가락으로 확대/축소, 좌우로 끌어서 이동.</span></div>
 <div class="card">
-<div class="legend"><span><span class="sw" style="background:var(--up)"></span>양봉(기대보다 많이)</span><span><span class="sw" style="background:var(--dn)"></span>음봉(덜)</span><span><span class="sw" style="background:var(--m5)"></span>5회 이평</span><span><span class="sw" style="background:var(--m20)"></span>20회 이평</span><span><span class="sw" style="background:var(--m60)"></span>60회 이평</span><span><span class="sw" style="background:var(--mute)"></span>거래량 기대선</span></div>
-<div id="cchart"></div>
+<div class="legend" id="clegend"></div>
+<div id="cchart"><svg class="zoomable"></svg></div>
 <p class="note">위: 누적 초과 출현(캔들 + 이동평균) · 아래: 봉마다 실제 출현 수(거래량) vs 기대(점선)</p>
 </div>
 <p class="note">끝수 10개 전체 흐름. 누르면 위 차트가 그 끝수로 바뀝니다.</p>

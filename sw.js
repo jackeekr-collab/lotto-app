@@ -1,5 +1,5 @@
 // 오프라인용 캐시. 파일을 바꾸면 VERSION 숫자를 올리세요.
-const VERSION='lotto-v1';
+const VERSION='lotto-v2';
 const FILES=['./','index.html','app.js','data.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png','vendor/xlsx.full.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
