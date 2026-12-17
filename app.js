@@ -125,6 +125,8 @@ function renderPick(){
   const {n,ex,sc,fixed,mex,rank,pool}=state,nex=Object.keys(ex).length;
   $('gtitle').textContent=`${n}회 추천 조합`;
   $('rules').innerHTML=RULES.map(r=>`<div class="rule"><input type="checkbox" id="r_${r.id}" data-r="${r.id}" ${ruleOn[r.id]?'checked':''}><label for="r_${r.id}">${r.name} · ${r.list.length}개</label><div class="nums">${r.list.join(' ')}</div></div>`).join('');
+  {const left=[];for(let x=1;x<=45;x++)if(!ex[x]&&!mex.has(x))left.push(x);$('exleft').innerHTML=left.map(x=>ball(x)).join('');$('exleftn').textContent=`${left.length}개가 남았습니다. 다음 단계에서 이 번호들에 점수를 매깁니다.`}
+  $('gsetsum').textContent=`제외수 ${nex}개 · 후보 상위 ${pool.length+fixed.length}개`+(fixed.length?` (고정 ${fixed.join(', ')})`:'')+` · 짝꿍 반영 ${$('pon').checked?'켜짐':'꺼짐'} · 파트 기준 ${$('dmode').value==='q'?'7~8개씩':'σ 구간'} · 최소 점수 ${$('scmin').value||'없음'}`;
   $('exsum').textContent=`겹치는 번호를 빼면 제외수 ${nex}개, 남은 후보 ${45-nex}개입니다.`+(mex.size?` 내가 제외한 번호 ${mex.size}개는 따로 뺍니다.`:'');
   const inPool=new Set([...pool,...fixed]);let g='';
   for(let x=1;x<=45;x++){
@@ -435,18 +437,25 @@ document.addEventListener('click',e=>{const th=e.target.closest('th');if(!th)ret
   SORT[tbl.id]={col:i,dir:st&&st.col===i?-st.dir:(i===0?1:-1)};applySort(tbl)});
 
 /* ---------------- 화면 전환 ---------------- */
-const VIEWS=['pick','trend','candle','dist','pair','data'];
-let view='pick';
+const VIEWS=['trend','candle','dist','pair','ex','cand','mate','cond','pick','data'];
+const ANV=['trend','candle','dist','pair'],PICKV=['ex','cand','mate','cond','pick'],STEPS=['trend','ex','cand','mate','cond','pick'];
+let view='trend';
+// 단계 이동 버튼
+VIEWS.filter(v=>v!=='data').forEach(v=>{const si=ANV.includes(v)?0:STEPS.indexOf(v),el=$('v-'+v),nav=document.createElement('div');nav.className='stepnav';
+  const names=['1 분석','2 제외수','3 후보 점수','4 짝꿍','5 조합 조건','6 추천 조합'];
+  nav.innerHTML=(si>0?`<a href="#${STEPS[si-1]}">◀ ${names[si-1]}</a>`:'')+(si<5?`<a class="next" href="#${STEPS[si+1]}">다음: ${names[si+1]} ▶</a>`:'');el.appendChild(nav)});
 function render(){
   $('status').textContent=`${N}회까지 당첨번호 반영 · ${N+1}회 분석`+(N>baseLast?` (직접 추가 ${N-baseLast}회 포함)`:'');
   for(const v of VIEWS)$('v-'+v).hidden=v!==view;
-  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  const an=ANV.includes(view);$('anav').hidden=!an;
+  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===view||(an&&a.dataset.g==='an'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  document.querySelectorAll('#anav a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(view==='trend'||view==='candle'||view==='dist'||view==='pair')setCD();
-  if(view==='pick')renderPick();else if(view==='trend')renderTrend();else if(view==='candle')renderCandle();else if(view==='dist')renderDist();else if(view==='pair')renderPair();else renderData();
+  if(PICKV.includes(view))renderPick();else if(view==='trend')renderTrend();else if(view==='candle')renderCandle();else if(view==='dist')renderDist();else if(view==='pair')renderPair();else renderData();
 }
-function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'pick';render()}
+function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'trend';render();scrollTo(0,0)}
 addEventListener('hashchange',route);
-let rw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==rw){rw=w;if(view!=='pick'&&view!=='data')render()}});ro.observe(document.body);
+let rw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==rw){rw=w;if(ANV.includes(view))render()}});ro.observe(document.body);
 
 $('cend').innerHTML=Array.from({length:10},(_,k)=>`<option value="${k}">${k}끝 (${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===k).join('·')})</option>`).join('');
 document.addEventListener('input',e=>{if(SET_IDS.includes(e.target.id)){if(e.target.id==='trrange')Z.trend=null;if(e.target.id==='crange'||e.target.id==='cunit')Z.candle=null;saveSettings();seed=s0;render()}});

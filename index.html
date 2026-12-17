@@ -125,6 +125,17 @@ textarea{width:100%;min-height:90px}
 .prank div:first-child .pbar i{background:var(--up)}.prank div:last-child .pbar i{background:var(--dn)}
 .subtabs{display:flex;gap:0;margin:4px 0 8px;border:2px solid var(--ink);border-radius:12px;overflow:hidden;width:max-content;max-width:100%}
 .subtab{border:0;border-radius:0;background:var(--bg);font-weight:700}.subtab.on{background:var(--ink);color:var(--bg)}
+.hrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}.hrow p{margin:0}
+.quick{color:var(--acc);background:#fff;text-decoration:none;font-weight:800;padding:8px 14px;border-radius:10px;font-size:15px}
+nav a.dlink{margin-left:auto}
+.subnav{max-width:1240px;margin:0 auto;padding:12px max(4vw,16px) 0;display:flex;gap:6px;overflow-x:auto}
+.subnav[hidden]{display:none}
+.subnav a{flex:none;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:8px 14px;font-size:15px;font-weight:600}
+.subnav a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stepnav{display:flex;justify-content:space-between;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line);grid-column:1/-1}
+.stepnav a{text-decoration:none;font-weight:700;padding:10px 16px;border-radius:10px;border:1px solid var(--line);color:var(--ink)}
+.stepnav a.next{background:var(--ink);color:var(--bg);border-color:var(--ink);margin-left:auto}
+#exleft .ball{width:34px;height:34px;font-size:14px}
 .pcard.alert{background:color-mix(in srgb,var(--acc) 8%,var(--bg));border-color:var(--acc)}
 .big2{font-size:15px}.big2 b{font-size:30px;line-height:1.1;margin-right:4px}.pcard.alert .big2 b{color:var(--acc)}
 .ptt td,.ptt th{text-align:center}.ptt td:last-child,.ptt th:last-child{text-align:left;color:var(--mute)}
@@ -170,57 +181,46 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <body>
 <header>
 <h1>로또 분석기</h1>
-<p id="status">당첨번호 데이터를 읽는 중…</p>
-<nav aria-label="화면">
-<a href="#pick" data-v="pick">추천번호</a>
-<a href="#trend" data-v="trend">끝수 이평 크로스</a>
-<a href="#candle" data-v="candle">끝수 주식차트</a>
-<a href="#dist" data-v="dist">출현 분포</a>
-<a href="#pair" data-v="pair">동반 출현</a>
-<a href="#data" data-v="data">데이터</a>
+<div class="hrow"><p id="status">당첨번호 데이터를 읽는 중…</p><a class="quick" href="#pick">결과 바로 보기 ▶</a></div>
+<nav aria-label="단계">
+<a href="#trend" data-v="trend" data-g="an">1 분석</a>
+<a href="#ex" data-v="ex">2 제외수</a>
+<a href="#cand" data-v="cand">3 후보 점수</a>
+<a href="#mate" data-v="mate">4 짝꿍</a>
+<a href="#cond" data-v="cond">5 조합 조건</a>
+<a href="#pick" data-v="pick">6 추천 조합</a>
+<a href="#data" data-v="data" class="dlink">데이터</a>
 </nav>
 </header>
+<div class="subnav" id="anav" hidden><a href="#trend" data-v="trend">끝수 이평 크로스</a><a href="#candle" data-v="candle">끝수 주식차트</a><a href="#dist" data-v="dist">출현 분포</a><a href="#pair" data-v="pair">동반 출현</a></div>
 
-<div class="view two" id="v-pick">
-<div>
-<section>
-<h2 id="gtitle">추천 조합</h2>
-<div class="bar">
-<button class="main" id="regen" type="button">다시 뽑기</button>
-<button id="copy" type="button">번호 복사</button>
-<select id="mode" aria-label="뽑는 방식"><option value="mix">점수 + 무작위 섞기</option><option value="top">점수 높은 순</option></select>
+<div class="view two" id="v-ex" hidden>
+<div><section class="panel">
+<h2>2. 제외수 규칙</h2>
+<p class="note" style="margin-top:0">규칙을 켜고 끄면 제외수가 정해지고, 남은 번호가 다음 단계의 후보가 됩니다.</p>
+<div id="rules"></div>
+<p class="note" id="exsum"></p>
+</section></div>
+<div><section class="panel"><h2>남은 후보 번호</h2><div class="balls" id="exleft"></div><p class="note" id="exleftn"></p></section></div>
 </div>
-<ol class="games" id="games"></ol>
-<p class="msg" id="gmsg"></p>
-</section>
-<section>
-<h2>번호판</h2>
+
+<div class="view two" id="v-cand" hidden>
+<div><section>
+<h2>번호판 (후보 순위)</h2>
 <p class="note" style="margin-top:0">번호를 누르면 자동 → 고정 → 내가 제외 → 자동 순으로 바뀝니다. 숫자 아래는 후보 순위, 회색은 제외수입니다.</p>
 <div class="grid" id="grid"></div>
 <div class="legend"><span>굵은 테두리: 조합에 쓰는 후보</span><span>빨간 테두리: 고정수</span><span>검은 공: 내가 제외</span></div>
 <div class="bar"><button id="clearman" type="button">고정·수동 제외 모두 해제</button></div>
-</section>
-</div>
-<div>
-<section class="panel">
-<h2>1. 제외수 규칙</h2>
-<div id="rules"></div>
-<p class="note" id="exsum"></p>
-</section>
-<section class="panel">
-<h2>2. 후보 번호</h2>
+</section></div>
+<div><section class="panel">
+<h2>3. 후보 번호와 점수</h2>
+<p class="note" style="margin-top:0">남은 번호에 점수를 매겨 상위 몇 개를 조합에 씁니다. 왼쪽 번호판에 순위가 바로 나옵니다.</p>
 <div class="row"><label for="k">조합에 쓸 후보 개수</label><div class="in"><input type="number" id="k" min="7" max="25" value="15"></div></div>
 <div class="row"><label for="win">최근 출현을 볼 회차 수</label><div class="in"><input type="number" id="win" min="5" max="200" value="30"></div></div>
 <div class="row"><label for="wh">가중치: 최근 많이 나온 번호</label><div class="in"><input type="number" id="wh" min="-3" max="3" step="0.5" value="1"></div></div>
 <div class="row"><label for="wb">가중치: 100회 구간 평균보다 덜 나온 번호</label><div class="in"><input type="number" id="wb" min="-3" max="3" step="0.5" value="1"></div></div>
 <div class="row"><label for="wc">가중치: 오래 안 나온 번호</label><div class="in"><input type="number" id="wc" min="-3" max="3" step="0.5" value="0"></div></div>
 <div class="row"><label for="we">가중치: 끝수 5이평이 9이평 위인 번호</label><div class="in"><input type="number" id="we" min="-3" max="3" step="0.5" value="0"></div></div>
-<h3>짝꿍·안짝꿍 반영</h3>
-<label class="chk"><input type="checkbox" id="pon" checked>조합 안에서 짝꿍은 더 넣고 안짝꿍은 피하기</label>
-<div class="row"><label for="pn">번호마다 짝꿍·안짝꿍으로 볼 순위</label><div class="in">상·하위 <input type="number" id="pn" min="1" max="20" value="5">위</div></div>
-<div class="row"><label for="pwg">짝꿍 1쌍마다 가산점</label><div class="in"><input type="number" id="pwg" min="0" max="5" step="0.5" value="1"></div></div>
-<div class="row"><label for="pbmax">조합 하나에 안짝꿍 쌍 최대 (고정수끼리 쌍은 빼고 셈)</label><div class="in"><input type="number" id="pbmax" min="0" max="15" value="1">쌍</div></div>
-<div class="row"><label for="pwb">안짝꿍 1쌍마다 감점</label><div class="in"><input type="number" id="pwb" min="0" max="10" step="0.5" value="2"></div></div>
 <h3>출현 분포 파트 반영</h3>
 <p class="note" style="margin:0 0 6px">어느 방식으로 나눈 파트를 쓸지 고르세요. 아래 파트별 가중치와 연속 미출현 가점에 함께 적용됩니다.</p>
 <select id="dmode" hidden><option value="z" selected>z</option><option value="q">q</option></select>
@@ -231,9 +231,25 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <label class="chk"><input type="checkbox" id="pmon">‘출현 분포’ 탭의 분포 기준 회차로 나눈 파트 중</label>
 <div class="row"><label for="pmk">연속으로 안 나온 회차가</label><div class="in"><input type="number" id="pmk" min="1" max="20" value="2">회 이상이면</div></div>
 <div class="row"><label for="pmw">그 파트 번호마다 가점</label><div class="in"><input type="number" id="pmw" min="0" max="5" step="0.5" value="1"></div></div>
+</section></div>
+</div>
+
+<div class="view" id="v-mate" hidden>
+<section class="panel" style="max-width:820px"><h2>4. 짝꿍·안짝꿍</h2>
+<p class="note" style="margin-top:0">조합 안에서 번호끼리의 궁합을 정합니다. 누가 누구의 짝꿍인지는 ‘1 분석 → 동반 출현’에서 볼 수 있습니다.</p>
+<label class="chk"><input type="checkbox" id="pon" checked>조합 안에서 짝꿍은 더 넣고 안짝꿍은 피하기</label>
+<div class="row"><label for="pn">번호마다 짝꿍·안짝꿍으로 볼 순위</label><div class="in">상·하위 <input type="number" id="pn" min="1" max="20" value="5">위</div></div>
+<div class="row"><label for="pwg">짝꿍 1쌍마다 가산점</label><div class="in"><input type="number" id="pwg" min="0" max="5" step="0.5" value="1"></div></div>
+<div class="row"><label for="pbmax">조합 하나에 안짝꿍 쌍 최대 (고정수끼리 쌍은 빼고 셈)</label><div class="in"><input type="number" id="pbmax" min="0" max="15" value="1">쌍</div></div>
+<div class="row"><label for="pwb">안짝꿍 1쌍마다 감점</label><div class="in"><input type="number" id="pwb" min="0" max="10" step="0.5" value="2"></div></div>
+<h3>남들이 많이 고르는 조합처럼 아예 빼기</h3>
+<label class="chk"><input type="checkbox" id="avlo">안짝꿍 쌍(함께 <input type="number" id="lok" min="0" max="40" value="10" aria-label="동반 횟수 기준" style="width:60px">회 이하)이 들어간 조합</label>
 </section>
-<section class="panel">
-<h2>3. 조합 조건</h2>
+</div>
+
+<div class="view" id="v-cond" hidden>
+<div style="max-width:820px"><section class="panel">
+<h2>5. 조합 조건</h2>
 <div class="row"><label>홀수 개수</label><div class="in"><input type="number" id="omin" min="0" max="6" value="2" aria-label="홀수 최소">~<input type="number" id="omax" min="0" max="6" value="4" aria-label="홀수 최대"></div></div>
 <div class="row"><label>6개 합계</label><div class="in"><input type="number" id="smin" min="21" max="255" value="100" aria-label="합계 최소">~<input type="number" id="smax" min="21" max="255" value="175" aria-label="합계 최대"></div></div>
 <div class="row"><label for="cmax">연속번호 쌍 최대</label><div class="in"><input type="number" id="cmax" min="0" max="5" value="1"></div></div>
@@ -245,11 +261,23 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <h3>남들이 많이 고르는 조합 피하기</h3>
 <label class="chk"><input type="checkbox" id="av31" checked>6개 모두 31 이하 (생일 번호)</label>
 <label class="chk"><input type="checkbox" id="avap" checked>일정 간격 수열 (예: 5 10 15 20 25 30)</label>
-<label class="chk"><input type="checkbox" id="avlo">안짝꿍 쌍(함께 <input type="number" id="lok" min="0" max="40" value="10" aria-label="동반 횟수 기준" style="width:60px">회 이하)이 들어간 조합</label>
 <label class="chk"><input type="checkbox" id="avpast" checked>역대 1등 번호와 <input type="number" id="pastk" min="3" max="6" value="5" aria-label="겹치는 개수" style="width:60px">개 이상 겹치는 조합</label>
 <p class="note">당첨 확률은 같지만, 당첨됐을 때 나눠 가질 사람이 적어지는 쪽입니다.</p>
-</section>
+</section></div>
 </div>
+
+<div class="view" id="v-pick" hidden>
+<div style="max-width:820px"><section>
+<h2 id="gtitle">추천 조합</h2>
+<p class="note" id="gsetsum" style="margin-top:0"></p>
+<div class="bar">
+<button class="main" id="regen" type="button">다시 뽑기</button>
+<button id="copy" type="button">번호 복사</button>
+<select id="mode" aria-label="뽑는 방식"><option value="mix">점수 + 무작위 섞기</option><option value="top">점수 높은 순</option></select>
+</div>
+<ol class="games" id="games"></ol>
+<p class="msg" id="gmsg"></p>
+</section></div>
 </div>
 
 <div class="view" id="v-trend" hidden>
@@ -360,7 +388,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="data.js?v=19"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
