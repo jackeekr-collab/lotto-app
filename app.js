@@ -33,6 +33,17 @@ const RULES=[
  {id:'f41',name:'41~45번',f:()=>[41,42,43,44,45]},
 ];
 let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
+// 내가 만든 제외 규칙
+let myRules=LS.get('lotto-myrules',[]);
+const MYT={
+ pos:{label:'N회 전 k번째 번호 ± d',f:(r,n)=>{const k=+r.k,a=k===7?B[n-r.N]:(P[n-r.N]||[])[k-1];if(a==null)return[];return[a+(+r.d||0)]},name:r=>`${r.N}회 전 ${+r.k===7?'보너스':r.k+'번째 번호'}${+r.d?(r.d>0?' +':' ')+r.d:''}`},
+ draw:{label:'N회 전 당첨번호 전체',f:(r,n)=>[...(P[n-r.N]||[]),...(r.b&&B[n-r.N]?[B[n-r.N]]:[])],name:r=>`${r.N}회 전 당첨번호${r.b?'+보너스':''}`},
+ bend:{label:'N회 전 보너스 끝수',f:(r,n)=>{const b=B[n-r.N];if(b==null)return[];const e=b%10,o=[];for(let x=1;x<=45;x++)if(x%10===e)o.push(x);return o},name:r=>`${r.N}회 전 보너스 끝수`},
+ streak:{label:'최근 N회 연속 나온 번호',f:(r,n)=>{const o=[];for(let x=1;x<=45;x++){let ok=true;for(let k=1;k<=r.N;k++){const d=P[n-k];if(!d||!d.includes(x)){ok=false;break}}if(ok)o.push(x)}return o},name:r=>`최근 ${r.N}회 연속 나온 번호`},
+ list:{label:'번호 직접 입력',f:r=>r.list||[],name:r=>`직접 입력 ${(r.list||[]).join(',')}`},
+};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const allRules=()=>RULES.concat(myRules.map(r=>({id:r.id,name:r.name||MYT[r.t].name(r),my:1,f:n=>MYT[r.t].f(r,n).filter(x=>x>=1&&x<=45)})));
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
 const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','ptop','ptab','avlo','lok','pon','pn','pwg','pwb','pbmax','scmin','pbase','ptn','ptacc','ptsort','pmon','pmk','pmw','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
 function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
@@ -61,7 +72,8 @@ function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 let state={};
 function compute(){
   const n=N+1,ex={};
-  for(const r of RULES){r.list=[...new Set(r.f(n))].sort((a,b)=>a-b);if(ruleOn[r.id])for(const x of r.list)(ex[x]=ex[x]||[]).push(r.name)}
+  const AR=allRules();
+  for(const r of AR){r.list=[...new Set(r.f(n))].sort((a,b)=>a-b);if(ruleOn[r.id])for(const x of r.list)(ex[x]=ex[x]||[]).push(r.name)}
   const sc=scores(n),fixed=[],mex=new Set();
   for(let x=1;x<=45;x++){if(manual[x]==='fix')fixed.push(x);if(manual[x]==='ex')mex.add(x)}
   const cands=[];for(let x=1;x<=45;x++)if(!ex[x]&&!mex.has(x)&&manual[x]!=='fix')cands.push(x);
@@ -69,7 +81,7 @@ function compute(){
   const rank={};cands.forEach((x,i)=>rank[x]=i+1);
   const K=Math.max(6,Math.min(25,Math.round(num('k'))));
   const fx=fixed.slice(0,6);
-  state={n,ex,sc,fixed:fx,mex,rank,pool:cands.slice(0,Math.max(0,K-fx.length))};
+  state={n,ex,sc,rules:AR,fixed:fx,mex,rank,pool:cands.slice(0,Math.max(0,K-fx.length))};
 }
 function ok(c,o){
   // 걸린 조건을 비트로 모두 표시 (0이면 통과)
@@ -147,7 +159,7 @@ function renderPick(){
    for(let p=0;p<6;p++){const xs=[];for(let x=1;x<=45;x++)if(part[x]===p)xs.push(x);$('wpl'+(p+1)).innerHTML=xs.length?xs.map(x=>ball(x)).join(''):'<small>번호 없음</small>'}}
   const {n,ex,sc,fixed,mex,rank,pool}=state,nex=Object.keys(ex).length;
   $('gtitle').textContent=`${n}회 추천 조합`;
-  $('rules').innerHTML=RULES.map(r=>`<div class="rule"><input type="checkbox" id="r_${r.id}" data-r="${r.id}" ${ruleOn[r.id]?'checked':''}><label for="r_${r.id}">${r.name} · ${r.list.length}개</label><div class="nums">${r.list.join(' ')}</div></div>`).join('');
+  $('rules').innerHTML=(state.rules||RULES).map(r=>`<div class="rule${r.my?' my':''}"><input type="checkbox" id="r_${r.id}" data-r="${r.id}" ${ruleOn[r.id]?'checked':''}><label for="r_${r.id}">${esc(r.name)} · ${r.list.length}개${r.my?' <span class="mytag">내 규칙</span>':''}</label>${r.my?`<button class="rdel" data-del="${r.id}" aria-label="${esc(r.name)} 삭제">삭제</button>`:''}<div class="nums">${r.list.join(' ')||'해당 번호 없음'}</div></div>`).join('');
   {const left=[];for(let x=1;x<=45;x++)if(!ex[x]&&!mex.has(x))left.push(x);$('exleft').innerHTML=left.map(x=>ball(x)).join('');$('exleftn').textContent=`${left.length}개가 남았습니다. 다음 단계에서 이 번호들에 점수를 매깁니다.`}
   $('gsetsum').textContent=`제외수 ${nex}개 · 후보 상위 ${pool.length+fixed.length}개`+(fixed.length?` (고정 ${fixed.join(', ')})`:'')+` · 짝꿍 반영 ${$('pon').checked?'켜짐':'꺼짐'} · 파트 기준 ${$('dmode').value==='q'?'7~8개씩':'σ 구간'} · 최소 점수 ${$('scmin').value||'없음'}`;
   $('exsum').textContent=`겹치는 번호를 빼면 제외수 ${nex}개, 남은 후보 ${45-nex}개입니다.`+(mex.size?` 내가 제외한 번호 ${mex.size}개는 따로 뺍니다.`:'');
@@ -466,7 +478,7 @@ const ANV=['trend','candle','dist','pair'],PICKV=['ex','cand','mate','cond','pic
 let view='trend';
 // 단계 이동 버튼
 VIEWS.filter(v=>v!=='data').forEach(v=>{const si=ANV.includes(v)?0:STEPS.indexOf(v),el=$('v-'+v),nav=document.createElement('div');nav.className='stepnav';
-  const names=['1 분석','2 제외수','3 후보 점수','4 짝꿍','5 조합 조건','6 추천 조합'];
+  const names=['1 분석 및 참고','2 제외수','3 후보 점수','4 짝꿍','5 조합 조건','6 추천 조합'];
   nav.innerHTML=(si>0?`<a href="#${STEPS[si-1]}">◀ ${names[si-1]}</a>`:'')+(si<5?`<a class="next" href="#${STEPS[si+1]}">다음: ${names[si+1]} ▶</a>`:'');el.appendChild(nav)});
 function render(){
   $('status').textContent=`${N}회까지 당첨번호 반영 · ${N+1}회 분석`+(N>baseLast?` (직접 추가 ${N-baseLast}회 포함)`:'');
@@ -535,4 +547,23 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
 }
 
 loadSettings();if(+$('crange').value===0)$('crange').value=300;renderMaList('trend');renderMaList('candle');build();route();
+
+// 내 규칙 추가·삭제
+(function(){
+  const t=$('mrt');if(!t)return;
+  const sync=()=>{const v=t.value;document.querySelectorAll('#mrform [data-for]').forEach(e=>{e.hidden=!e.dataset.for.split(' ').includes(v)})};
+  t.addEventListener('change',e=>{e.stopPropagation();sync()});sync();
+  $('mradd').onclick=()=>{
+    const r={id:'u'+Date.now().toString(36),t:t.value};
+    const iv=id=>Math.round(parseFloat($(id).value));
+    if(r.t!=='list'){r.N=iv('mrn');if(!(r.N>=1&&r.N<=50)){$('mrmsg').textContent='N은 1~50 사이로 넣어 주세요.';return}}
+    if(r.t==='pos'){r.k=iv('mrk');r.d=iv('mrd')||0;if(!(r.k>=1&&r.k<=7)){$('mrmsg').textContent='k는 1~6, 보너스는 7입니다.';return}}
+    if(r.t==='draw')r.b=$('mrb').checked?1:0;
+    if(r.t==='list'){r.list=[...new Set(($('mrl').value.match(/\d+/g)||[]).map(Number).filter(x=>x>=1&&x<=45))].sort((a,b)=>a-b);if(!r.list.length){$('mrmsg').textContent='1~45 번호를 쉼표로 넣어 주세요.';return}}
+    const nm=$('mrname').value.trim();if(nm)r.name=nm.slice(0,40);
+    myRules.push(r);LS.set('lotto-myrules',myRules);ruleOn[r.id]=1;LS.set('lotto-rules',ruleOn);
+    $('mrname').value='';$('mrmsg').textContent=`‘${r.name||MYT[r.t].name(r)}’ 규칙을 추가했습니다.`;seed=s0;render()};
+  $('rules').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const id=b.dataset.del;
+    myRules=myRules.filter(r=>r.id!==id);delete ruleOn[id];LS.set('lotto-myrules',myRules);LS.set('lotto-rules',ruleOn);seed=s0;render()});
+})();
 }
