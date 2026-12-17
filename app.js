@@ -1,0 +1,274 @@
+{
+const $=i=>document.getElementById(i);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const col=x=>'c'+Math.min(5,Math.ceil(x/10));
+const ball=(x,cls='')=>`<span class="ball ${col(x)} ${cls}">${x}</span>`;
+const base=(window.BASE_DRAWS||'').trim().split(';').filter(Boolean).map((s,i)=>{const a=s.split(',').map(Number);return{n:i+1,nums:a.slice(0,6).sort((p,q)=>p-q),b:a[6]}});
+const baseLast=base.length;
+let extra=LS.get('lotto-extra',[]);
+let manual=LS.get('lotto-manual',{});
+let draws=[],P={},B={},N=0,pastSet=new Set();
+let seed=Date.now(),s0=seed,lastGames=[];
+const KEND=[4,5,5,5,5,5,4,4,4,4];
+
+function valid(d){const s=new Set(d.nums);return d.nums.length===6&&s.size===6&&d.nums.every(x=>Number.isInteger(x)&&x>=1&&x<=45)&&Number.isInteger(d.b)&&d.b>=1&&d.b<=45&&!s.has(d.b)}
+function build(){
+  const m=new Map(base.map(d=>[d.n,d]));
+  for(const d of extra)m.set(d.n,{n:d.n,nums:[...d.nums].sort((a,b)=>a-b),b:d.b});
+  draws=[];for(let n=1;m.has(n);n++)draws.push(m.get(n));
+  N=draws.length;P={};B={};pastSet=new Set();
+  for(const d of draws){P[d.n]=d.nums;B[d.n]=d.b;pastSet.add(d.nums.join(','))}
+}
+// per-draw count of each end digit (bonus excluded)
+function endCounts(){return draws.map(d=>{const c=Array(10).fill(0);for(const x of d.nums)c[x%10]++;return c})}
+const sma=(arr,k)=>arr.map((_,i)=>{if(i<k-1)return null;let s=0;for(let j=i-k+1;j<=i;j++){if(arr[j]==null)return null;s+=arr[j]}return s/k});
+const rollSum=(c,w)=>c.map((_,i)=>{if(i<w-1)return null;let s=0;for(let j=i-w+1;j<=i;j++)s+=c[j];return s});
+
+/* ---------------- 추천번호 ---------------- */
+const RULES=[
+ {id:'bonus6',name:'전 6회 보너스번호',f:n=>[1,2,3,4,5,6].map(k=>B[n-k])},
+ {id:'imje',name:'임의제외 (15개 위치 참조)',f:n=>{const p=(k,i)=>P[n-k][i-1],b=k=>B[n-k];return[p(20,1),p(17,5),p(15,3),p(10,2),p(18,6),b(7),p(18,4)+1,p(14,2)+3,b(16),p(4,6),b(11)+1,p(3,6),p(6,1),p(11,2),p(9,4)].filter(x=>x>=1&&x<=45)}},
+ {id:'carry',name:'전회 당첨번호 (이월수)',f:n=>P[n-1]},
+ {id:'end',name:'끝수 제외 (3회 전 보너스 끝수)',f:n=>{const e=B[n-3]%10;const r=[];for(let x=1;x<=45;x++)if(x%10===e)r.push(x);return r}},
+ {id:'f41',name:'41~45번',f:()=>[41,42,43,44,45]},
+];
+let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
+const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
+const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','trwin','trrange','trma','cend','cunit','crange'];
+function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
+function saveSettings(){const s={};for(const id of SET_IDS){const e=$(id);if(e)s[id]=e.type==='checkbox'?e.checked:e.value}LS.set('lotto-settings',s)}
+
+function scores(n){
+  const all=Array(46).fill(0),last=Array(46).fill(0),rec=Array(46).fill(0),cur=Array(46).fill(0);
+  const w=Math.max(1,Math.round(num('win')));
+  const blk=Math.floor((n-1)/100),inblk=(n-1)-blk*100;
+  for(let m=1;m<n;m++)for(const x of P[m]){all[x]++;last[x]=m;if(m>=n-w)rec[x]++;if(m>blk*100)cur[x]++}
+  // 끝수 추세: 최근 3회 누적의 5이평 vs 9이평
+  const ec=endCounts(),up=Array(10).fill(0);
+  for(let e=0;e<10;e++){const v=rollSum(ec.map(c=>c[e]),3),a=sma(v,5),b=sma(v,9),i=v.length-1;up[e]=a[i]==null?0:a[i]>b[i]?1:a[i]<b[i]?-1:0}
+  const raw=[];for(let x=1;x<=45;x++)raw[x]={all:all[x],rec:rec[x],gap:n-last[x],def:all[x]/(n-1)*inblk-cur[x],up:up[x%10]};
+  const z=key=>{const v=[];for(let x=1;x<=45;x++)v.push(raw[x][key]);const mu=v.reduce((a,b)=>a+b)/45;const sd=Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/45)||1;return v.map(t=>(t-mu)/sd)};
+  const zh=z('rec'),zb=z('def'),zc=z('gap'),ze=z('up'),wh=num('wh'),wb=num('wb'),wc=num('wc'),we=num('we');
+  for(let x=1;x<=45;x++)raw[x].s=wh*zh[x-1]+wb*zb[x-1]+wc*zc[x-1]+we*ze[x-1];
+  return raw;
+}
+function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+
+let state={};
+function compute(){
+  const n=N+1,ex={};
+  for(const r of RULES){r.list=[...new Set(r.f(n))].sort((a,b)=>a-b);if(ruleOn[r.id])for(const x of r.list)(ex[x]=ex[x]||[]).push(r.name)}
+  const sc=scores(n),fixed=[],mex=new Set();
+  for(let x=1;x<=45;x++){if(manual[x]==='fix')fixed.push(x);if(manual[x]==='ex')mex.add(x)}
+  const cands=[];for(let x=1;x<=45;x++)if(!ex[x]&&!mex.has(x)&&manual[x]!=='fix')cands.push(x);
+  cands.sort((a,b)=>sc[b].s-sc[a].s);
+  const rank={};cands.forEach((x,i)=>rank[x]=i+1);
+  const K=Math.max(6,Math.min(25,Math.round(num('k'))));
+  const fx=fixed.slice(0,6);
+  state={n,ex,sc,fixed:fx,mex,rank,pool:cands.slice(0,Math.max(0,K-fx.length))};
+}
+function ok(c,o){
+  let odd=0,sum=0,cons=0;const z=new Set(),ends={};
+  for(let i=0;i<6;i++){const x=c[i];odd+=x&1;sum+=x;z.add(Math.min(4,Math.floor((x-1)/10)));ends[x%10]=(ends[x%10]||0)+1;if(i&&x-c[i-1]===1)cons++}
+  if(odd<o.omin||odd>o.omax||sum<o.smin||sum>o.smax||cons>o.cmax||z.size<o.zmin)return false;
+  for(const k in ends)if(ends[k]>o.emax)return false;
+  if(o.av31&&c[5]<=31)return false;
+  if(o.avap){const d=c[1]-c[0];let ap=true;for(let i=2;i<6;i++)if(c[i]-c[i-1]!==d){ap=false;break}if(ap)return false}
+  if(o.avpast&&pastSet.has(c.join(',')))return false;
+  return true;
+}
+function generate(){
+  const {sc,fixed,pool}=state;
+  const o={omin:num('omin'),omax:num('omax'),smin:num('smin'),smax:num('smax'),cmax:num('cmax'),zmin:num('zmin'),emax:num('emax'),av31:$('av31').checked,avap:$('avap').checked,avpast:$('avpast').checked};
+  const need=6-fixed.length,cnt=Math.max(1,Math.min(30,Math.round(num('cnt')))),ov=num('ov'),mix=$('mode').value==='mix';
+  const combos=[],pick=[];
+  (function rec(st){
+    if(pick.length===need){const c=[...fixed,...pick].sort((a,b)=>a-b);if(ok(c,o)){let s=0;for(const x of c)s+=sc[x].s;combos.push({c,s})}return}
+    for(let i=st;i<=pool.length-(need-pick.length);i++){pick.push(pool[i]);rec(i+1);pick.pop()}
+  })(0);
+  s0=seed;
+  for(const g of combos)g.k=mix?g.s-1.2*Math.log(-Math.log(rng()+1e-12)):g.s;
+  combos.sort((a,b)=>b.k-a.k);
+  const out=[];
+  for(const g of combos){if(out.length>=cnt)break;if(out.every(p=>p.c.filter(x=>g.c.includes(x)).length<=ov))out.push(g)}
+  return {out,total:combos.length};
+}
+function renderPick(){
+  compute();
+  const {n,ex,sc,fixed,mex,rank,pool}=state,nex=Object.keys(ex).length;
+  $('gtitle').textContent=`${n}회 추천 조합`;
+  $('rules').innerHTML=RULES.map(r=>`<div class="rule"><input type="checkbox" id="r_${r.id}" data-r="${r.id}" ${ruleOn[r.id]?'checked':''}><label for="r_${r.id}">${r.name} · ${r.list.length}개</label><div class="nums">${r.list.join(' ')}</div></div>`).join('');
+  $('exsum').textContent=`겹치는 번호를 빼면 제외수 ${nex}개, 남은 후보 ${45-nex}개입니다.`+(mex.size?` 내가 제외한 번호 ${mex.size}개는 따로 뺍니다.`:'');
+  const inPool=new Set([...pool,...fixed]);let g='';
+  for(let x=1;x<=45;x++){
+    const m=manual[x];let cls='cell',lab='';
+    if(m==='fix'){cls+=' fx';lab='고정'}else if(m==='ex'){cls+=' mx';lab='내 제외'}else if(ex[x]){cls+=' ex';lab='제외'}else{lab=rank[x]+'위';if(inPool.has(x))cls+=' pool'}
+    const tip=ex[x]?ex[x].join(', '):`점수 ${sc[x].s.toFixed(2)} · 최근 ${sc[x].rec}회 · ${sc[x].gap}회째 미출`;
+    g+=`<button type="button" class="${cls}" data-x="${x}" title="${tip}">${ball(x)}<small>${lab}</small></button>`;
+  }
+  $('grid').innerHTML=g;
+  const {out,total}=generate();lastGames=out;const fs=new Set(fixed);
+  $('games').innerHTML=out.map((gm,i)=>{const c=gm.c,odd=c.filter(x=>x&1).length,sum=c.reduce((a,b)=>a+b),cons=c.filter((x,j)=>j&&x-c[j-1]===1).length;
+    return `<li><span class="gl">${String.fromCharCode(65+i)}</span><div><div class="balls">${c.map(x=>ball(x,fs.has(x)?'fix':'')).join('')}</div><div class="meta">홀짝 <b>${odd}:${6-odd}</b> · 합계 <b>${sum}</b> · 연속 <b>${cons}</b> · 점수 <b>${gm.s.toFixed(1)}</b></div></div></li>`}).join('')||`<li style="display:block"><div class="empty">조건을 모두 만족하는 조합이 없습니다. 후보 개수를 늘리거나 조건을 완화해 보세요.</div></li>`;
+  $('gmsg').textContent=out.length?`후보 ${pool.length+fixed.length}개로 만든 조합 중 조건을 통과한 ${total.toLocaleString()}개에서 골랐습니다.`+(out.length<num('cnt')&&total?' 개수가 모자라면 겹치는 번호 최대값을 올려 보세요.':''):'';
+}
+
+/* ---------------- 차트 공통 ---------------- */
+const tip=$('tip');tip.style.position='fixed';
+function showTip(ev,t){tip.textContent=t;tip.hidden=false;const w=tip.offsetWidth;tip.style.left=Math.max(4,Math.min(ev.clientX+12,innerWidth-w-8))+'px';tip.style.top=Math.max(4,ev.clientY-44)+'px'}
+const hideTip=()=>{tip.hidden=true};
+function ticks(lo,hi,n){const r=hi-lo||1,raw=r/n,p=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(k=>k*p).find(s=>s>=raw);const out=[];for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)out.push(+v.toFixed(6));return{st,out,lo:Math.floor(lo/st)*st,hi:Math.ceil(hi/st)*st}}
+const path=(pts)=>{let d='',pen=false;for(const p of pts){if(p==null||p[1]==null||isNaN(p[1])){pen=false;continue}d+=(pen?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1);pen=true}return d};
+const f2=v=>(v>=0?'+':'')+v.toFixed(2);
+
+/* ---------------- 끝수 이평 크로스 ---------------- */
+function renderTrend(){
+  const win=+$('trwin').value,range=+$('trrange').value,[S,L]=$('trma').value.split(',').map(Number);
+  $('trS').textContent=S+'이평';$('trL').textContent=L+'이평';
+  const ec=endCounts(),n=draws.length,start=Math.max(1,n-range);
+  const box=$('trends');
+  if(box.children.length!==10)box.innerHTML=Array.from({length:10},(_,e)=>`<div class="tcard"><div class="h"><b></b><span></span></div><svg></svg></div>`).join('');
+  [...box.children].forEach((card,e)=>{
+    const v=rollSum(ec.map(c=>c[e]),win),a=sma(v,S),b=sma(v,L);
+    const cross=i=>{const a0=a[i-1],b0=b[i-1],a1=a[i],b1=b[i];if([a0,b0,a1,b1].some(x=>x==null))return null;return a0<=b0&&a1>b1?'g':a0>=b0&&a1<b1?'d':null};
+    let lastC=null;for(let i=n-1;i>0&&!lastC;i--){const t=cross(i);if(t)lastC={i,t}}
+    const aN=a[n-1],bN=b[n-1];
+    card.querySelector('b').textContent=`${e}끝 (${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===e).join('·')})`;
+    const st=card.querySelector('span');st.className=aN>bN?'g':aN<bN?'d':'';
+    st.textContent=(aN>bN?`${S}이평 > ${L}이평`:aN<bN?`${S}이평 < ${L}이평`:'두 이평 같음')+(lastC?` · 마지막 ${lastC.t==='g'?'골든':'데드'}크로스 ${draws[lastC.i].n}회`:'');
+    const svg=card.querySelector('svg'),W=Math.max(svg.clientWidth||card.clientWidth-20,240),H=150,m={l:26,r:8,t:12,b:20};
+    let ymax=1;for(let i=start;i<n;i++)if(v[i]>ymax)ymax=v[i];
+    const T=ticks(0,ymax,3),X=i=>m.l+(i-start)/(Math.max(1,n-1-start))*(W-m.l-m.r),Y=t=>H-m.b-(t/T.hi)*(H-m.t-m.b);
+    let s=T.out.map(t=>`<line class="gridl" x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-4}" y="${Y(t)+4}" text-anchor="end">${t}</text>`).join('');
+    const nx=Math.max(2,Math.floor(W/80));for(let k=0;k<=nx;k++){const i=Math.round(start+(n-1-start)*k/nx);s+=`<text x="${X(i)}" y="${H-4}" text-anchor="${k===0?'start':k===nx?'end':'middle'}">${draws[i].n}회</text>`}
+    const idx=[];for(let i=start;i<n;i++)idx.push(i);
+    s+=`<path d="${path(idx.map(i=>[X(i),v[i]==null?null:Y(v[i])]))}" fill="none" stroke="var(--mute)" stroke-width="1" stroke-dasharray="3 3"/>`;
+    if(range<=200)s+=idx.filter(i=>v[i]!=null).map(i=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(v[i]).toFixed(1)}" r="1.8" fill="var(--mute)"/>`).join('');
+    s+=`<path d="${path(idx.map(i=>[X(i),a[i]==null?null:Y(a[i])]))}" fill="none" stroke="var(--up)" stroke-width="2"/>`;
+    s+=`<path d="${path(idx.map(i=>[X(i),b[i]==null?null:Y(b[i])]))}" fill="none" stroke="var(--dn)" stroke-width="2"/>`;
+    for(const i of idx){const t=cross(i);if(t)s+=`<text x="${X(i)}" y="${t==='g'?Y(a[i])-6:Y(a[i])+13}" text-anchor="middle" style="fill:var(--${t==='g'?'up':'dn'})">${t==='g'?'▲':'▼'}</text>`}
+    s+=`<line class="hair" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" opacity="0"/><rect x="${m.l}" y="0" width="${W-m.l-m.r}" height="${H}" fill="transparent"/>`;
+    svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML=s;
+    const hair=svg.querySelector('.hair');
+    svg.onpointermove=ev=>{const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width;const i=Math.max(start,Math.min(n-1,Math.round(start+(px-m.l)/(W-m.l-m.r)*(n-1-start))));
+      hair.setAttribute('x1',X(i));hair.setAttribute('x2',X(i));hair.setAttribute('opacity',.4);const t=cross(i);
+      showTip(ev,`${draws[i].n}회 · ${win===1?'출현':win+'회 누적'} ${v[i]??'—'} · ${S}이평 ${a[i]==null?'—':a[i].toFixed(2)} · ${L}이평 ${b[i]==null?'—':b[i].toFixed(2)}`+(t?(t==='g'?' · 골든크로스':' · 데드크로스'):''))};
+    svg.onpointerleave=()=>{hideTip();hair.setAttribute('opacity',0)};
+  });
+}
+
+/* ---------------- 끝수 주식차트 ---------------- */
+function endSeries(ec,e){const E=6*KEND[e]/45;let cum=0;return ec.map((c,i)=>{cum+=c[e]-E;return{n:draws[i].n,c:c[e],v:cum}})}
+function renderCandle(){
+  const e=+$('cend').value,unit=+$('cunit').value,range=+$('crange').value,E=6*KEND[e]/45;
+  const ec=endCounts(),all=endSeries(ec,e);
+  const ma=k=>all.map((p,i)=>{if(i<k-1)return null;let s=0;for(let j=i-k+1;j<=i;j++)s+=all[j].v;return s/k});
+  const lines=[[ma(5),'var(--m5)'],[ma(20),'var(--m20)'],[ma(60),'var(--m60)']];
+  const startIdx=range?Math.max(0,all.length-range):0,first=startIdx+((all.length-startIdx)%unit),cs=[];
+  for(let i=first;i+unit<=all.length;i+=unit){const open=i===0?0:all[i-1].v,seg=all.slice(i,i+unit),vals=[open,...seg.map(p=>p.v)];
+    cs.push({from:seg[0].n,to:seg[seg.length-1].n,o:open,c:seg[seg.length-1].v,h:Math.max(...vals),l:Math.min(...vals),vol:seg.reduce((a,p)=>a+p.c,0),idx:i+unit-1})}
+  const el=$('cchart'),W=Math.max(el.clientWidth,280),H=400,m={l:40,r:10,t:8,b:22},volH=90,gap=14,priceB=H-m.b-volH-gap;
+  let lo=Math.min(...cs.map(c=>c.l)),hi=Math.max(...cs.map(c=>c.h));
+  for(const L of lines)for(const c of cs){const v=L[0][c.idx];if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}}
+  const T=ticks(lo,hi,5),Y=v=>priceB-(v-T.lo)/(T.hi-T.lo||1)*(priceB-m.t);
+  const vmax=Math.max(...cs.map(c=>c.vol),E*unit)*1.1,YV=v=>H-m.b-v/vmax*volH;
+  const step=(W-m.l-m.r)/cs.length,bw=Math.max(1,step*0.75),X=i=>m.l+i*step+(step-bw)/2,CX=i=>X(i)+bw/2;
+  let s=T.out.map(t=>`<line class="gridl" x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-4}" y="${Y(t)+4}" text-anchor="end">${+t.toFixed(2)}</text>`).join('');
+  const VT=ticks(0,vmax,2);s+=VT.out.filter(t=>t<=vmax).map(t=>`<line class="gridl" x1="${m.l}" x2="${W-m.r}" y1="${YV(t)}" y2="${YV(t)}"/><text x="${m.l-4}" y="${YV(t)+4}" text-anchor="end">${t}</text>`).join('');
+  if(T.lo<0&&T.hi>0)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mute)"/>`;
+  const every=Math.ceil(cs.length/Math.max(1,Math.floor((W-m.l)/56)));
+  cs.forEach((c,i)=>{if((cs.length-1-i)%every===0)s+=`<text x="${CX(i)}" y="${H-6}" text-anchor="middle">${c.to}회</text>`;
+    const k=c.c>=c.o?'var(--up)':'var(--dn)';
+    s+=`<line x1="${CX(i)}" x2="${CX(i)}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${k}"/><rect x="${X(i)}" width="${bw}" y="${Y(Math.max(c.o,c.c))}" height="${Math.max(1,Math.abs(Y(c.o)-Y(c.c)))}" fill="${k}"/>`;
+    s+=`<rect x="${X(i)}" width="${bw}" y="${YV(c.vol)}" height="${YV(0)-YV(c.vol)}" fill="${k}" opacity=".55"/>`});
+  for(const L of lines)s+=`<path d="${path(cs.map((c,i)=>[CX(i),L[0][c.idx]==null?null:Y(L[0][c.idx])]))}" fill="none" stroke="${L[1]}" stroke-width="1.5"/>`;
+  s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${YV(E*unit)}" y2="${YV(E*unit)}" stroke="var(--mute)" stroke-dasharray="4 3" stroke-width="1.5"/>`;
+  s+=`<rect x="${m.l}" y="0" width="${W-m.l-m.r}" height="${H}" fill="transparent"/>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}">${s}</svg>`;
+  const svg=el.firstChild;
+  svg.onpointermove=ev=>{const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(cs.length-1,Math.floor((px-m.l)/step))),c=cs[i];
+    showTip(ev,`${c.from===c.to?c.to+'회':c.from+'~'+c.to+'회'} · 시가 ${f2(c.o)} 종가 ${f2(c.c)} 고가 ${f2(c.h)} 저가 ${f2(c.l)} · 출현 ${c.vol}개 (기대 ${(E*unit).toFixed(2)})`)};
+  svg.onpointerleave=hideTip;
+  // minis
+  const ser=Array.from({length:10},(_,k)=>endSeries(ec,k));
+  const mlo=Math.min(...ser.flat().map(p=>p.v)),mhi=Math.max(...ser.flat().map(p=>p.v));
+  const mb=$('minis');
+  if(mb.children.length!==10)mb.innerHTML=Array.from({length:10},(_,k)=>`<div class="mini" tabindex="0" role="button" data-e="${k}"><div class="h"><b>${k}끝</b><span></span></div><svg></svg></div>`).join('');
+  [...mb.children].forEach((card,k)=>{const sv=card.querySelector('svg'),w=Math.max(sv.clientWidth||130,100),sr=ser[k];
+    card.classList.toggle('on',k===e);card.querySelector('span').textContent='누적 '+(sr[sr.length-1].v>=0?'+':'')+sr[sr.length-1].v.toFixed(1);
+    const y=v=>42-(v-mlo)/(mhi-mlo||1)*40,x=i=>i/(sr.length-1)*w;
+    let d='';const st=Math.max(1,Math.floor(sr.length/200));for(let i=0;i<sr.length;i+=st)d+=(i?'L':'M')+x(i).toFixed(1)+','+y(sr[i].v).toFixed(1);
+    sv.setAttribute('viewBox',`0 0 ${w} 44`);sv.setAttribute('height',44);
+    sv.innerHTML=`<line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><path d="${d}" fill="none" stroke="${sr[sr.length-1].v>=0?'var(--up)':'var(--dn)'}" stroke-width="1.5"/>`});
+  // table
+  const n=draws.length;
+  $('etable').innerHTML=Array.from({length:10},(_,k)=>{const Ek=6*KEND[k]/45,tot=ec.reduce((a,c)=>a+c[k],0),r20=ec.slice(-20).reduce((a,c)=>a+c[k],0);
+    let gap=0;for(let i=n-1;i>=0&&!ec[i][k];i--)gap++;const exs=tot-Ek*n;
+    return `<tr><td>${k}끝</td><td>${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===k).join('·')}</td><td>${tot}</td><td>${(Ek*n).toFixed(1)}</td><td class="${exs>=0?'pos':'neg'}">${f2(exs)}</td><td>${r20}</td><td>${(Ek*20).toFixed(1)}</td><td>${gap}</td></tr>`}).join('');
+}
+
+/* ---------------- 데이터 ---------------- */
+function renderData(){
+  $('addtitle').textContent=`새 회차 추가 (${N+1}회)`;
+  $('recent').innerHTML=draws.slice(-10).reverse().map(d=>`<li><span class="n">${d.n}회</span>${d.nums.map(x=>ball(x)).join('')}<span class="plus">+</span>${ball(d.b)}</li>`).join('');
+}
+
+/* ---------------- 화면 전환 ---------------- */
+const VIEWS=['pick','trend','candle','data'];
+let view='pick';
+function render(){
+  $('status').textContent=`${N}회까지 당첨번호 반영 · ${N+1}회 분석`+(N>baseLast?` (직접 추가 ${N-baseLast}회 포함)`:'');
+  for(const v of VIEWS)$('v-'+v).hidden=v!==view;
+  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(view==='pick')renderPick();else if(view==='trend')renderTrend();else if(view==='candle')renderCandle();else renderData();
+}
+function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'pick';render()}
+addEventListener('hashchange',route);
+let rw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==rw){rw=w;if(view==='trend'||view==='candle')render()}});ro.observe(document.body);
+
+$('cend').innerHTML=Array.from({length:10},(_,k)=>`<option value="${k}">${k}끝 (${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===k).join('·')})</option>`).join('');
+document.addEventListener('input',e=>{if(SET_IDS.includes(e.target.id)){saveSettings();seed=s0;render()}});
+document.addEventListener('change',e=>{const r=e.target.dataset?.r;if(r){ruleOn[r]=e.target.checked?1:0;LS.set('lotto-rules',ruleOn);seed=s0;render()}else if(SET_IDS.includes(e.target.id)&&e.target.tagName==='SELECT'){saveSettings();seed=s0;render()}});
+$('grid').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!b)return;const x=+b.dataset.x,m=manual[x];
+  if(!m){if(Object.values(manual).filter(v=>v==='fix').length>=5)manual[x]='ex';else manual[x]='fix'}else if(m==='fix')manual[x]='ex';else delete manual[x];
+  LS.set('lotto-manual',manual);seed=s0;render()});
+$('minis').addEventListener('click',e=>{const c=e.target.closest('.mini');if(!c)return;$('cend').value=c.dataset.e;saveSettings();render()});
+$('minis').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.closest('.mini')?.click()}});
+$('clearman').onclick=()=>{manual={};LS.set('lotto-manual',manual);seed=s0;render()};
+$('regen').onclick=()=>{seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;render()};
+$('copy').onclick=async()=>{const t=lastGames.map((g,i)=>String.fromCharCode(65+i)+' '+g.c.map(x=>String(x).padStart(2,'0')).join(' ')).join('\n');try{await navigator.clipboard.writeText(`${N+1}회 추천\n`+t);$('gmsg').textContent='복사했습니다.'}catch(e){$('gmsg').textContent='복사가 막혀 있습니다. 번호를 길게 눌러 복사해 주세요.'}};
+const dmsg=(t,err)=>{$('dmsg').textContent=t;$('dmsg').className='msg'+(err?' err':'')};
+function mergeDraws(list){
+  let added=0,bad=0;const map=new Map(extra.map(d=>[d.n,d]));
+  for(const d of list){if(!valid(d)){bad++;continue}const bd=base[d.n-1];if(bd&&bd.nums.join()===d.nums.join()&&bd.b===d.b)continue;const old=map.get(d.n);if(!old||old.nums.join()!==d.nums.join()||old.b!==d.b)added++;map.set(d.n,d)}
+  extra=[...map.values()].sort((a,b)=>a.n-b.n);LS.set('lotto-extra',extra);
+  build();seed=s0;render();
+  const gap=extra.find(d=>d.n>N+1);
+  return `${added}개 회차를 반영했습니다. 지금 ${N}회까지 사용합니다.`+(bad?` 잘못된 줄 ${bad}개는 건너뛰었습니다.`:'')+(gap?` ${N+1}회가 비어 있어 그 뒤 회차는 아직 쓰지 않습니다.`:'');
+}
+$('addbtn').onclick=()=>{const v=[1,2,3,4,5,6,7].map(i=>parseInt($('a'+i).value,10));const d={n:N+1,nums:v.slice(0,6).sort((a,b)=>a-b),b:v[6]};
+  if(!valid(d)){dmsg('1~45 사이 서로 다른 번호 6개와 보너스 번호를 넣어 주세요.',true);return}
+  dmsg(mergeDraws([d]));for(let i=1;i<=7;i++)$('a'+i).value=''};
+function parseText(t){const out=[];for(const line of t.split(/\n+/)){const a=(line.match(/\d+/g)||[]).map(Number);if(a.length>=8)out.push({n:a[0],nums:a.slice(1,7).sort((x,y)=>x-y),b:a[7]})}return out}
+$('pastebtn').onclick=()=>{const l=parseText($('paste').value);if(!l.length){dmsg('“회차 번호6개 보너스” 형식의 줄을 찾지 못했습니다.',true);return}dmsg(mergeDraws(l));$('paste').value=''};
+$('undo').onclick=()=>{extra=[];LS.set('lotto-extra',extra);build();seed=s0;render();dmsg(`직접 추가한 회차를 지웠습니다. ${N}회까지 기본 데이터를 씁니다.`)};
+function loadJS(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+async function loadXLSX(){if(window.XLSX)return;try{await loadJS('vendor/xlsx.full.min.js')}catch(e){try{await loadJS('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch(e2){throw new Error('엑셀 도구를 불러오지 못했습니다.')}}}
+$('xfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;dmsg('엑셀을 읽는 중…');
+  try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    const names=wb.SheetNames.includes('회차별당번')?['회차별당번']:wb.SheetNames;let best=[];
+    for(const nm of names){const rows=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true}),l=[];
+      for(const r of rows){const a=r.slice(0,8).map(Number);if(a.length===8&&a.every(Number.isInteger)&&a[0]>0){const d={n:a[0],nums:a.slice(1,7).sort((x,y)=>x-y),b:a[7]};if(valid(d))l.push(d)}}
+      if(l.length>best.length)best=l}
+    if(!best.length){dmsg('엑셀에서 “회차, 번호6개, 보너스” 줄을 찾지 못했습니다.',true);return}
+    dmsg(`엑셀에서 ${best.length}개 회차를 읽었습니다. `+mergeDraws(best))}
+  catch(err){dmsg(err.message||'엑셀을 읽지 못했습니다.',true)}finally{e.target.value=''}};
+
+// 설치(PWA)
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('install').hidden=true};
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+loadSettings();build();route();
+}

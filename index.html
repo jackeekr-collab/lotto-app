@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로또 분석기</title>
+<meta name="claude:search" content="로또 6/45 분석 웹앱. 제외수와 후보 번호 점수로 추천 조합 10개를 만들고, 끝수별 5·9 이동평균 크로스 추세 차트와 주식차트식 캔들 차트를 본다. 새 회차를 입력하거나 엑셀을 불러와 갱신하며, 폰 홈 화면에 설치해 오프라인으로 쓸 수 있다.">
+<meta name="theme-color" content="#e4002b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="로또 분석기">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#141414,#efefef);--mute:light-dark(#62666b,#a3a8ad);--line:light-dark(#e3e3e0,#2c2e31);--panel:light-dark(#f4f3ef,#1c1d1f);--acc:#e4002b;--up:#d64545;--dn:#2f6fd6;--m5:#e89a2c;--m20:#2a9d8f;--m60:#8a63c7;--y:#fbc400;--b:#69c8f2;--r:#ff7272;--g:#aaaaaa;--gr:#b0d840}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--acc);color:#fff;padding:18px max(4vw,16px,env(safe-area-inset-left)) 0;padding-top:max(18px,env(safe-area-inset-top))}
+header h1{font-size:clamp(26px,4.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800}
+header p{margin:0 0 12px;font-size:15px;opacity:.95}
+nav{display:flex;gap:2px;overflow-x:auto;margin:0 -4px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+@media(max-width:480px){nav a{padding:10px 10px;font-size:14px}}
+nav a{flex:none;color:#fff;text-decoration:none;padding:10px 14px;font-weight:700;font-size:15px;border-radius:10px 10px 0 0;opacity:.85}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink);opacity:1}
+.view{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 40px}
+.view[hidden]{display:none}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:21px;margin:0 0 10px;font-weight:800}
+h3{font-size:16px;margin:18px 0 8px}
+section{margin-bottom:28px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:800}
+button:focus-visible,input:focus-visible,select:focus-visible,.cell:focus-visible,nav a:focus-visible,.mini:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ball{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;font-weight:800;font-size:16px;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.35);background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.55),transparent 42%),var(--c);box-shadow:inset 0 -3px 0 rgba(0,0,0,.15);flex:none}
+.c1{--c:var(--y)}.c2{--c:var(--b)}.c3{--c:var(--r)}.c4{--c:var(--g)}.c5{--c:var(--gr)}
+ol.games{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+ol.games li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.gl{font-weight:800;color:var(--acc);font-size:18px}
+.balls{display:flex;flex-wrap:wrap;gap:6px}
+.meta{font-size:13px;color:var(--mute);margin-top:6px}
+.meta b{color:var(--ink);font-weight:600}
+.fix{outline:3px solid var(--ink);outline-offset:1px}
+.empty{padding:20px;background:var(--panel);border-radius:12px}
+.grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+@media(max-width:520px){.grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.cell{border:1px solid var(--line);border-radius:10px;padding:6px 2px 4px;text-align:center;background:var(--bg);cursor:pointer;font:inherit;color:var(--ink);min-height:68px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.cell .ball{width:34px;height:34px;font-size:14px}
+.cell small{font-size:13px;color:var(--mute);line-height:1.2}
+.cell.ex .ball{background:var(--line);color:var(--mute);text-shadow:none;box-shadow:none;text-decoration:line-through}
+.cell.ex{background:var(--panel)}
+.cell.pool{border-color:var(--ink);border-width:2px}
+.cell.fx{border-color:var(--acc);border-width:3px}
+.cell.mx .ball{background:var(--ink);color:var(--bg)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:8px 0}
+.sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.panel{background:var(--panel);border-radius:14px;padding:16px}
+.rule{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.rule:last-child{border-bottom:0}
+.rule input{width:22px;height:22px;margin:2px 0 0}
+.rule label{font-weight:600}
+.rule .nums{grid-column:2;font-size:13px;color:var(--mute)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0}
+.row label{font-size:15px}
+.row .in{display:flex;gap:6px;align-items:center}
+input[type=number],select,textarea{font:inherit;font-size:16px;min-height:44px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:72px}
+select{width:auto}
+textarea{width:100%;min-height:90px}
+.chk{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:15px}
+.chk input{width:22px;height:22px;flex:none}
+.add{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.add input{width:100%}
+.recent{list-style:none;margin:0;padding:0}
+.recent li{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.recent .ball{width:30px;height:30px;font-size:13px}
+.recent .n{width:64px;font-weight:600;font-size:14px}
+.recent .plus{color:var(--mute);padding:0 2px}
+.msg{font-size:14px;margin-top:8px;min-height:1.4em}
+.msg.err{color:var(--acc)}
+.note{font-size:13px;color:var(--mute)}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:6px}
+.ctrls label{display:flex;gap:8px;align-items:center;font-size:15px}
+.trends{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.tcard,.card{border:1px solid var(--line);border-radius:12px;padding:10px;position:relative}
+.tcard .h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;font-size:14px;margin-bottom:4px}
+.tcard .h span{color:var(--mute);font-size:13px}
+.tcard .h span.g{color:var(--up)}.tcard .h span.d{color:var(--dn)}
+svg{display:block;width:100%;overflow:visible}
+svg text{fill:var(--mute);font-size:11px;font-family:inherit}
+.gridl{stroke:var(--line)}
+.tip{position:absolute;z-index:2;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 8px;border-radius:6px;max-width:320px;line-height:1.35}
+.tip[hidden]{display:none}
+.minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0}
+.mini{border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;background:var(--bg)}
+.mini.on{border:2px solid var(--acc)}
+.mini .h{display:flex;justify-content:space-between;font-size:13px}
+.mini .h span{color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:nth-child(2),td:nth-child(2){text-align:left}
+th{font-weight:700;color:var(--mute);font-size:13px}
+.pos{color:var(--up)}.neg{color:var(--dn)}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13px;color:var(--mute)}
+#install[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){ol.games li{animation:in .25s ease both}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<header>
+<h1>로또 분석기</h1>
+<p id="status">당첨번호 데이터를 읽는 중…</p>
+<nav aria-label="화면">
+<a href="#pick" data-v="pick">추천번호</a>
+<a href="#trend" data-v="trend">끝수 이평 크로스</a>
+<a href="#candle" data-v="candle">끝수 주식차트</a>
+<a href="#data" data-v="data">데이터</a>
+</nav>
+</header>
+
+<div class="view two" id="v-pick">
+<div>
+<section>
+<h2 id="gtitle">추천 조합</h2>
+<div class="bar">
+<button class="main" id="regen" type="button">다시 뽑기</button>
+<button id="copy" type="button">번호 복사</button>
+<select id="mode" aria-label="뽑는 방식"><option value="mix">점수 + 무작위 섞기</option><option value="top">점수 높은 순</option></select>
+</div>
+<ol class="games" id="games"></ol>
+<p class="msg" id="gmsg"></p>
+</section>
+<section>
+<h2>번호판</h2>
+<p class="note" style="margin-top:0">번호를 누르면 자동 → 고정 → 내가 제외 → 자동 순으로 바뀝니다. 숫자 아래는 후보 순위, 회색은 제외수입니다.</p>
+<div class="grid" id="grid"></div>
+<div class="legend"><span>굵은 테두리: 조합에 쓰는 후보</span><span>빨간 테두리: 고정수</span><span>검은 공: 내가 제외</span></div>
+<div class="bar"><button id="clearman" type="button">고정·수동 제외 모두 해제</button></div>
+</section>
+</div>
+<div>
+<section class="panel">
+<h2>1. 제외수 규칙</h2>
+<div id="rules"></div>
+<p class="note" id="exsum"></p>
+</section>
+<section class="panel">
+<h2>2. 후보 번호</h2>
+<div class="row"><label for="k">조합에 쓸 후보 개수</label><div class="in"><input type="number" id="k" min="7" max="25" value="15"></div></div>
+<div class="row"><label for="win">최근 출현을 볼 회차 수</label><div class="in"><input type="number" id="win" min="5" max="200" value="30"></div></div>
+<div class="row"><label for="wh">가중치: 최근 많이 나온 번호</label><div class="in"><input type="number" id="wh" min="-3" max="3" step="0.5" value="1"></div></div>
+<div class="row"><label for="wb">가중치: 100회 구간 평균보다 덜 나온 번호</label><div class="in"><input type="number" id="wb" min="-3" max="3" step="0.5" value="1"></div></div>
+<div class="row"><label for="wc">가중치: 오래 안 나온 번호</label><div class="in"><input type="number" id="wc" min="-3" max="3" step="0.5" value="0"></div></div>
+<div class="row"><label for="we">가중치: 끝수 5이평이 9이평 위인 번호</label><div class="in"><input type="number" id="we" min="-3" max="3" step="0.5" value="0"></div></div>
+</section>
+<section class="panel">
+<h2>3. 조합 조건</h2>
+<div class="row"><label>홀수 개수</label><div class="in"><input type="number" id="omin" min="0" max="6" value="2" aria-label="홀수 최소">~<input type="number" id="omax" min="0" max="6" value="4" aria-label="홀수 최대"></div></div>
+<div class="row"><label>6개 합계</label><div class="in"><input type="number" id="smin" min="21" max="255" value="100" aria-label="합계 최소">~<input type="number" id="smax" min="21" max="255" value="175" aria-label="합계 최대"></div></div>
+<div class="row"><label for="cmax">연속번호 쌍 최대</label><div class="in"><input type="number" id="cmax" min="0" max="5" value="1"></div></div>
+<div class="row"><label for="zmin">번호대(1~10…41~45) 최소 사용 수</label><div class="in"><input type="number" id="zmin" min="1" max="5" value="3"></div></div>
+<div class="row"><label for="emax">같은 끝수 최대</label><div class="in"><input type="number" id="emax" min="1" max="6" value="2"></div></div>
+<div class="row"><label for="ov">조합끼리 겹치는 번호 최대</label><div class="in"><input type="number" id="ov" min="0" max="5" value="3"></div></div>
+<div class="row"><label for="cnt">만들 조합 수</label><div class="in"><input type="number" id="cnt" min="1" max="30" value="10"></div></div>
+<h3>남들이 많이 고르는 조합 피하기</h3>
+<label class="chk"><input type="checkbox" id="av31" checked>6개 모두 31 이하 (생일 번호)</label>
+<label class="chk"><input type="checkbox" id="avap" checked>일정 간격 수열 (예: 5 10 15 20 25 30)</label>
+<label class="chk"><input type="checkbox" id="avpast" checked>역대 1등 번호와 같은 조합</label>
+<p class="note">당첨 확률은 같지만, 당첨됐을 때 나눠 가질 사람이 적어지는 쪽입니다.</p>
+</section>
+</div>
+</div>
+
+<div class="view" id="v-trend" hidden>
+<h2>끝수 추세: 이동평균 크로스</h2>
+<p class="note" style="margin-top:0">점선은 최근 N회 누적 출현 수, 빨간선은 짧은 이평, 파란선은 긴 이평입니다. ▲ 골든크로스(짧은 이평이 긴 이평을 위로 뚫음), ▼ 데드크로스.</p>
+<div class="ctrls">
+<label>값 <select id="trwin"><option value="1">회차별 출현 수</option><option value="3" selected>최근 3회 누적</option><option value="5">최근 5회 누적</option><option value="10">최근 10회 누적</option></select></label>
+<label>기간 <select id="trrange"><option value="50">최근 50회</option><option value="110" selected>최근 110회</option><option value="200">최근 200회</option><option value="400">최근 400회</option></select></label>
+<label>평균선 <select id="trma"><option value="5,9" selected>5이평 · 9이평</option><option value="5,20">5이평 · 20이평</option><option value="20,60">20이평 · 60이평</option></select></label>
+</div>
+<div class="legend"><span><span class="sw" style="background:var(--mute)"></span>출현 수(점선)</span><span><span class="sw" style="background:var(--up)"></span><span id="trS">5이평</span></span><span><span class="sw" style="background:var(--dn)"></span><span id="trL">9이평</span></span></div>
+<div class="trends" id="trends"></div>
+</div>
+
+<div class="view" id="v-candle" hidden>
+<h2>끝수 주식차트</h2>
+<p class="note" style="margin-top:0">끝수별로 기대보다 몇 개 더(덜) 나왔는지를 누적해 주가처럼 그렸습니다. 회차마다 출현 수에서 기대값(끝수 1~5는 0.667개, 0·6~9는 0.533개)을 빼서 더합니다. 보너스번호는 뺐습니다.</p>
+<div class="ctrls">
+<label>끝수 <select id="cend"></select></label>
+<label>봉 <select id="cunit"><option value="1">1회봉</option><option value="5" selected>5회봉</option><option value="10">10회봉</option></select></label>
+<label>기간 <select id="crange"><option value="100">최근 100회</option><option value="300" selected>최근 300회</option><option value="600">최근 600회</option><option value="0">전체</option></select></label>
+</div>
+<div class="card">
+<div class="legend"><span><span class="sw" style="background:var(--up)"></span>양봉(기대보다 많이)</span><span><span class="sw" style="background:var(--dn)"></span>음봉(덜)</span><span><span class="sw" style="background:var(--m5)"></span>5회 이평</span><span><span class="sw" style="background:var(--m20)"></span>20회 이평</span><span><span class="sw" style="background:var(--m60)"></span>60회 이평</span><span><span class="sw" style="background:var(--mute)"></span>거래량 기대선</span></div>
+<div id="cchart"></div>
+<p class="note">위: 누적 초과 출현(캔들 + 이동평균) · 아래: 봉마다 실제 출현 수(거래량) vs 기대(점선)</p>
+</div>
+<p class="note">끝수 10개 전체 흐름. 누르면 위 차트가 그 끝수로 바뀝니다.</p>
+<div class="minis" id="minis"></div>
+<div class="scroll"><table><thead><tr><th>끝수</th><th>번호</th><th>누적 출현</th><th>누적 기대</th><th>초과</th><th>최근 20회</th><th>20회 기대</th><th>미출 회수</th></tr></thead><tbody id="etable"></tbody></table></div>
+</div>
+
+<div class="view two" id="v-data" hidden>
+<section class="panel">
+<h2>최근 당첨번호</h2>
+<ul class="recent" id="recent"></ul>
+<h3 id="addtitle">새 회차 추가</h3>
+<div class="add">
+<input type="number" id="a1" min="1" max="45" aria-label="번호 1" placeholder="번호1">
+<input type="number" id="a2" min="1" max="45" aria-label="번호 2" placeholder="번호2">
+<input type="number" id="a3" min="1" max="45" aria-label="번호 3" placeholder="번호3">
+<input type="number" id="a4" min="1" max="45" aria-label="번호 4" placeholder="번호4">
+<input type="number" id="a5" min="1" max="45" aria-label="번호 5" placeholder="번호5">
+<input type="number" id="a6" min="1" max="45" aria-label="번호 6" placeholder="번호6">
+<input type="number" id="a7" min="1" max="45" aria-label="보너스" placeholder="보너스">
+<button class="main" id="addbtn" type="button">추가</button>
+</div>
+<p class="msg" id="dmsg"></p>
+</section>
+<section class="panel">
+<h2>엑셀 또는 붙여넣기로 갱신</h2>
+<p class="note" style="margin:0 0 6px">자유나라 엑셀의 ‘회차별당번’ 시트, 또는 한 줄에 “회차 번호6개 보너스”를 넣으세요.</p>
+<div class="bar"><label class="btn" for="xfile" style="display:inline-grid;place-items:center">엑셀 파일 불러오기</label><input type="file" id="xfile" accept=".xlsx,.xls,.xlsm" hidden></div>
+<textarea id="paste" placeholder="1255 3 11 19 27 33 42 8"></textarea>
+<div class="bar" style="margin-top:6px"><button id="pastebtn" type="button">붙여넣은 회차 반영</button><button id="undo" type="button">직접 추가한 회차 지우기</button></div>
+<h3>폰에 설치</h3>
+<p class="note" style="margin:0 0 6px">안드로이드 크롬: 메뉴 ⋮ → ‘홈 화면에 추가’. 아이폰 사파리: 공유 → ‘홈 화면에 추가’. 설치하면 인터넷 없이도 열립니다.</p>
+<button id="install" type="button" hidden>이 기기에 설치</button>
+</section>
+</div>
+
+<footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
+<div class="tip" id="tip" hidden></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
