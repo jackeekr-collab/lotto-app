@@ -129,6 +129,11 @@ textarea{width:100%;min-height:90px}
 .big2{font-size:15px}.big2 b{font-size:30px;line-height:1.1;margin-right:4px}.pcard.alert .big2 b{color:var(--acc)}
 .ptt td,.ptt th{text-align:center}.ptt td:last-child,.ptt th:last-child{text-align:left;color:var(--mute)}
 th.sortable{cursor:pointer;user-select:none;white-space:nowrap}th.sortable::after{content:attr(data-ar);margin-left:3px;color:var(--acc)}th.sortable:hover{color:var(--ink)}
+.pallt td,.pallt th{text-align:center;padding:4px 6px}.pallt th.up{color:var(--up)}.pallt th.dn{color:var(--dn)}
+.pallt td:first-child{position:sticky;left:0;background:var(--bg)}.pallt .sr{display:none}
+.pallt tr.sel td{background:color-mix(in srgb,var(--acc) 10%,var(--bg))}
+.pallt tr{cursor:pointer}.pcell{display:inline-flex;align-items:center;gap:4px}.pcell .ball,.pallt td:first-child .ball{width:28px;height:28px;font-size:12px}.pcell b{font-weight:600;min-width:2ch;text-align:left}
+.pallt th:nth-child(2),.pallt td:nth-child(2){text-align:center}
 .ptt th small{display:block;font-weight:400;font-size:12px}
 .ptt td.z0{color:var(--mute)}.ptt td.z0.strong{color:var(--acc);font-weight:800}
 svg.zoomable{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
@@ -316,6 +321,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 </div>
 <div class="card"><h3 style="margin-top:0">45×45 히트맵</h3><p class="note" style="margin-top:0">빨강은 평균보다 많이, 파랑은 적게 함께 나온 쌍입니다. 칸을 누르면 그 번호로 바뀝니다.</p><svg id="pheat"></svg></div>
 </div>
+<h2 style="margin-top:28px">전체 번호 짝꿍·안짝꿍 표</h2>
+<div class="ctrls"><label>순위 <input type="number" id="ptab" min="1" max="10" value="5">위까지</label><span class="note" style="align-self:center">칸 안 숫자는 함께 나온 횟수입니다. 열 제목을 누르면 그 순위의 횟수로 정렬되고, 행이나 공을 누르면 위쪽이 그 번호로 바뀝니다.</span></div>
+<div class="scroll"><table class="sortt pallt" id="palltbl"><thead id="pallhead"></thead><tbody id="pall"></tbody></table></div>
 </div>
 
 <div class="view two" id="v-data" hidden>
@@ -349,7 +357,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="data.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

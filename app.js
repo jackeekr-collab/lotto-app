@@ -34,7 +34,7 @@ const RULES=[
 ];
 let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
-const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','ptop','avlo','lok','pon','pn','pwg','pwb','pbmax','scmin','pbase','ptn','ptacc','ptsort','pmon','pmk','pmw','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
+const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','ptop','ptab','avlo','lok','pon','pn','pwg','pwb','pbmax','scmin','pbase','ptn','ptacc','ptsort','pmon','pmk','pmw','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
 function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
 function saveSettings(){const s={};for(const id of SET_IDS){const e=$(id);if(e)s[id]=e.type==='checkbox'?e.checked:e.value}LS.set('lotto-settings',s)}
 
@@ -421,12 +421,20 @@ function renderPair(){
   svg.onpointermove=ev=>{const r=ev.target;if(!r.dataset||!r.dataset.i)return hideTip();showTip(ev,`${r.dataset.i}번 · ${r.dataset.j}번: 함께 ${pc[r.dataset.i*46+ +r.dataset.j]}회`)};
   svg.onpointerleave=hideTip;
   svg.onclick=ev=>{const r=ev.target;if(r.dataset&&r.dataset.i){pairSel=+r.dataset.i;LS.set('lotto-pairsel',pairSel);renderPair()}};
+  // 전체 번호 짝꿍·안짝꿍 표
+  const tn=clampInt('ptab',1,10,5),cell=o=>`<td class="pc" data-v="${o.v}"><span class="pcell">${ball(o.x)}<b>${o.v}</b></span></td>`;
+  $('pallhead').innerHTML=`<tr><th>번호</th>${Array.from({length:tn},(_,k)=>`<th class="up">짝꿍 ${k+1}위</th>`).join('')}${Array.from({length:tn},(_,k)=>`<th class="dn">안짝꿍 ${k+1}위</th>`).join('')}</tr>`;
+  let rows='';for(let x=1;x<=45;x++){const o=[];for(let y=1;y<=45;y++)if(y!==x)o.push({x:y,v:pc[x*46+y]});
+    const hi2=[...o].sort((a,b)=>b.v-a.v||a.x-b.x).slice(0,tn),lo2=[...o].sort((a,b)=>a.v-b.v||a.x-b.x).slice(0,tn);
+    rows+=`<tr data-r="${x}" class="${x===pairSel?'sel':''}"><td data-v="${x}">${ball(x)}<span class="sr">${x}</span></td>${hi2.map(cell).join('')}${lo2.map(cell).join('')}</tr>`}
+  $('pall').innerHTML=rows;applySort($('pall').closest('table'));
 }
+$('pall').addEventListener('click',e=>{const tr=e.target.closest('tr[data-r]');if(!tr)return;const b=e.target.closest('.pcell');pairSel=b?+b.querySelector('.ball').textContent:+tr.dataset.r;LS.set('lotto-pairsel',pairSel);renderPair();$('phead').scrollIntoView({block:'center'})});
 $('ppick').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pairSel=+b.dataset.p;LS.set('lotto-pairsel',pairSel);renderPair()});
 
 /* ---------------- 표 열 제목 눌러 정렬 ---------------- */
 const SORT={};
-const cellNum=td=>{const m=td.textContent.replace(/,/g,'').match(/-?\d+(\.\d+)?/g);return m?parseFloat(m[m.length-1]):-Infinity};
+const cellNum=td=>{if(td.dataset.v!=null)return +td.dataset.v;const m=td.textContent.replace(/,/g,'').match(/-?\d+(\.\d+)?/g);return m?parseFloat(m[m.length-1]):-Infinity};
 function applySort(tbl){const st=SORT[tbl.id],ths=tbl.tHead?.rows[0]?.cells;if(!ths)return;
   [...ths].forEach((th,i)=>{th.classList.add('sortable');th.dataset.ar=st&&st.col===i?(st.dir>0?'▲':'▼'):'';th.setAttribute('aria-sort',st&&st.col===i?(st.dir>0?'ascending':'descending'):'none')});
   if(!st)return;const tb=tbl.tBodies[0],rows=[...tb.rows];rows.sort((x,y)=>(cellNum(x.cells[st.col])-cellNum(y.cells[st.col]))*st.dir);rows.forEach(r=>tb.appendChild(r))}
