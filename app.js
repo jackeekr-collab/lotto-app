@@ -309,6 +309,7 @@ function renderCandle(){
   $('etable').innerHTML=Array.from({length:10},(_,k)=>{const Ek=6*KEND[k]/45,tot=ec.reduce((a,c)=>a+c[k],0),r20=ec.slice(-20).reduce((a,c)=>a+c[k],0);
     let gap=0;for(let i=n-1;i>=0&&!ec[i][k];i--)gap++;const exs=tot-Ek*n;
     return `<tr><td>${k}끝</td><td>${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===k).join('·')}</td><td>${tot}</td><td>${(Ek*n).toFixed(1)}</td><td class="${exs>=0?'pos':'neg'}">${f2(exs)}</td><td>${r20}</td><td>${(Ek*20).toFixed(1)}</td><td>${gap}</td></tr>`}).join('');
+  applySort($('etable').closest('table'));
 }
 
 /* ---------------- 데이터 ---------------- */
@@ -347,7 +348,7 @@ function renderTrack(){
   $('pbase').placeholder=`${Math.max(30,end-30)} (자동)`;
   if(!T){$('ptsum').innerHTML='';$('pttab').innerHTML=`<tr><td colspan="8">분포 기준 회차를 ${end}회보다 앞으로 잡아 주세요.</td></tr>`;return}
   const nx=ASOF==null?null:draws[ASOF];
-  const acc=clampInt('ptacc',1,50,1),asc=$('ptsort').value==='asc';
+  const acc=clampInt('ptacc',1,50,1);
   // 누적 N회: 각 행 = 그 회차 포함 직전 N회 합 (파트 소속은 고정이라 기준 이전 회차도 같은 소속으로 셈)
   const one=i=>{const c=Array(6).fill(0);for(const x of draws[i].nums)c[T.part[x]]++;return c};
   if(acc>1)T.rows=T.rows.map((r,j)=>{const i=T.base+j,c=Array(6).fill(0);for(let q=Math.max(0,i-acc+1);q<=i;q++){const o=one(q);for(let p=0;p<6;p++)c[p]+=o[p]}return{n:r.n,c,raw:r.c}});
@@ -359,9 +360,10 @@ function renderTrack(){
     <div class="big2"><b>${st}</b>회 연속 미출현</div>
     ${acc>1?(()=>{const lr=T.rows[T.rows.length-1],v=lr.c[p],ea=ex(p)*acc;return `<div class="note">최근 ${acc}회 누적 ${v}개 / 기대 ${ea.toFixed(1)}개 (${v>=ea?'+':''}${(v-ea).toFixed(1)})</div>`})():`<div class="note">최근 ${recent.length}회 출현 ${got}개 / 기대 ${e.toFixed(1)}개 (${got>=e?'+':''}${(got-e).toFixed(1)})</div>`}
     ${nh!=null?`<div class="note">다음 ${nx.n}회: <b>${nh}개</b> 출현</div>`:''}</div>`}).join('');
-  const ord=asc?recent:recent.slice().reverse();
+  const ord=recent.slice().reverse();
   $('pthead').innerHTML=`<tr><th>${acc>1?`회차 (직전 ${acc}회 합)`:'회차'}</th>${PNAME.map((_,p)=>`<th>파트${p+1}<small>기대 ${(ex(p)*acc).toFixed(1)}</small></th>`).join('')}<th>당첨번호</th></tr>`;
   $('pttab').innerHTML=ord.map(r=>`<tr><td>${acc>1?`${Math.max(1,r.n-acc+1)}~${r.n}회`:r.n+'회'}</td>${r.c.map((v,p)=>{const e=ex(p)*acc;return `<td class="${v===0?(e>=0.5?'z0 strong':'z0'):''}" style="${v?`background:color-mix(in srgb,${PCOL[p]} ${Math.min(90,Math.round(v/Math.max(e,0.3)*35))}%,transparent)`:''}">${v}</td>`}).join('')}<td>${draws[r.n-1].nums.join(' ')}</td></tr>`).join('');
+  applySort($('pttab').closest('table'));
 }
 function renderDist(){
   const mode=$('dmode').value,cnt=Array(46).fill(0);for(const d of CD)for(const x of d.nums)cnt[x]++;
@@ -417,6 +419,15 @@ function renderPair(){
   svg.onclick=ev=>{const r=ev.target;if(r.dataset&&r.dataset.i){pairSel=+r.dataset.i;LS.set('lotto-pairsel',pairSel);renderPair()}};
 }
 $('ppick').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pairSel=+b.dataset.p;LS.set('lotto-pairsel',pairSel);renderPair()});
+
+/* ---------------- 표 열 제목 눌러 정렬 ---------------- */
+const SORT={};
+const cellNum=td=>{const m=td.textContent.replace(/,/g,'').match(/-?\d+(\.\d+)?/g);return m?parseFloat(m[m.length-1]):-Infinity};
+function applySort(tbl){const st=SORT[tbl.id],ths=tbl.tHead?.rows[0]?.cells;if(!ths)return;
+  [...ths].forEach((th,i)=>{th.classList.add('sortable');th.dataset.ar=st&&st.col===i?(st.dir>0?'▲':'▼'):'';th.setAttribute('aria-sort',st&&st.col===i?(st.dir>0?'ascending':'descending'):'none')});
+  if(!st)return;const tb=tbl.tBodies[0],rows=[...tb.rows];rows.sort((x,y)=>(cellNum(x.cells[st.col])-cellNum(y.cells[st.col]))*st.dir);rows.forEach(r=>tb.appendChild(r))}
+document.addEventListener('click',e=>{const th=e.target.closest('th');if(!th)return;const tbl=th.closest('table.sortt');if(!tbl)return;const i=th.cellIndex,st=SORT[tbl.id];
+  SORT[tbl.id]={col:i,dir:st&&st.col===i?-st.dir:(i===0?1:-1)};applySort(tbl)});
 
 /* ---------------- 화면 전환 ---------------- */
 const VIEWS=['pick','trend','candle','dist','pair','data'];
