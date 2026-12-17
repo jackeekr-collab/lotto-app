@@ -41,7 +41,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.cell:focus-visibl
 .ball{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;font-weight:800;font-size:16px;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.35);background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.55),transparent 42%),var(--c);box-shadow:inset 0 -3px 0 rgba(0,0,0,.15);flex:none}
 .c1{--c:var(--y)}.c2{--c:var(--b)}.c3{--c:var(--r)}.c4{--c:var(--g)}.c5{--c:var(--gr)}
 ol.games{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
-ol.games li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.games li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .gl{font-weight:800;color:var(--acc);font-size:18px}
 .balls{display:flex;flex-wrap:wrap;gap:6px}
 .meta{font-size:13px;color:var(--mute);margin-top:6px}
@@ -85,6 +85,7 @@ textarea{width:100%;min-height:90px}
 .recent .plus{color:var(--mute);padding:0 2px}
 .msg{font-size:14px;margin-top:8px;min-height:1.4em}
 .msg.err{color:var(--acc)}
+.gcp{min-height:36px;padding:0 12px;font-size:14px}button.done{border-color:#2a9d8f;color:#2a9d8f}ol.games .balls,ol.games .meta{user-select:text;-webkit-user-select:text}
 .diag:empty{display:none}.diag{font-size:13.5px;margin-top:10px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px}.diag p{margin:6px 0}.dtab{border-collapse:collapse;margin:6px 0;font-size:13px}.dtab th,.dtab td{padding:3px 8px;border-bottom:1px solid var(--line,#ddd);text-align:right}.dtab th:first-child,.dtab td:first-child{text-align:left}
 .note{font-size:13px;color:var(--mute)}
 .ctrls{display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:6px}
@@ -410,7 +411,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="data.js?v=22"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

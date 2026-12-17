@@ -173,7 +173,7 @@ function renderPick(){
   $('grid').innerHTML=g;
   const {out,total,neg,below,scmin,dg}=generate();lastGames=out;const fs=new Set(fixed);
   $('games').innerHTML=out.map((gm,i)=>{const c=gm.c,odd=c.filter(x=>x&1).length,sum=c.reduce((a,b)=>a+b),cons=c.filter((x,j)=>j&&x-c[j-1]===1).length;
-    return `<li><span class="gl">${String.fromCharCode(65+i)}</span><div><div class="balls">${c.map(x=>ball(x,fs.has(x)?'fix':'')).join('')}</div><div class="meta">홀짝 <b>${odd}:${6-odd}</b> · 합계 <b>${sum}</b> · 연속 <b>${cons}</b> · <span title="${gm.r.gp.join(', ')}">짝꿍 <b class="up">${gm.r.g}쌍</b></span> · <span title="${gm.r.bp.join(', ')}">안짝꿍 <b class="dn">${gm.r.b}쌍</b></span> · 점수 <b>${gm.s.toFixed(1)}</b></div></div></li>`}).join('')||`<li style="display:block"><div class="empty">조건을 모두 만족하는 조합이 없습니다. 후보 개수를 늘리거나 조건을 완화해 보세요.</div></li>`;
+    return `<li><span class="gl">${String.fromCharCode(65+i)}</span><div><div class="balls">${c.map(x=>ball(x,fs.has(x)?'fix':'')).join('')}</div><div class="meta">홀짝 <b>${odd}:${6-odd}</b> · 합계 <b>${sum}</b> · 연속 <b>${cons}</b> · <span title="${gm.r.gp.join(', ')}">짝꿍 <b class="up">${gm.r.g}쌍</b></span> · <span title="${gm.r.bp.join(', ')}">안짝꿍 <b class="dn">${gm.r.b}쌍</b></span> · 점수 <b>${gm.s.toFixed(1)}</b></div></div><button type="button" class="gcp" data-cp="${i}" aria-label="${String.fromCharCode(65+i)} 조합 복사">복사</button></li>`}).join('')||`<li style="display:block"><div class="empty">조건을 모두 만족하는 조합이 없습니다. 후보 개수를 늘리거나 조건을 완화해 보세요.</div></li>`;
   $('gmsg').textContent=(scmin!=null?`최소 점수 ${scmin} 적용. `:'')+(out.length?`후보 ${pool.length+fixed.length}개로 만든 조합 중 조건을 모두 통과한 ${total.toLocaleString()}개에서 골랐습니다.`+(neg?` 그중 ${neg}개는 점수가 음수입니다.`:''):'조건을 모두 통과한 조합이 없습니다.');
   $('gdiag').innerHTML=out.length<num('cnt')?diagHtml(dg,out.length):'';
 }
@@ -507,7 +507,16 @@ $('trends').addEventListener('click',e=>{const b=e.target.closest('[data-big]');
 document.querySelectorAll('#pmodebtn .subtab').forEach(b=>b.addEventListener('click',()=>{$('dmode').value=b.dataset.m;saveSettings();seed=s0;render()}));
 $('clearman').onclick=()=>{manual={};LS.set('lotto-manual',manual);seed=s0;render()};
 $('regen').onclick=()=>{seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;render()};
-$('copy').onclick=async()=>{const t=lastGames.map((g,i)=>String.fromCharCode(65+i)+' '+g.c.map(x=>String(x).padStart(2,'0')).join(' ')).join('\n');try{await navigator.clipboard.writeText(`${N+1}회 추천\n`+t);$('gmsg').textContent='복사했습니다.'}catch(e){$('gmsg').textContent='복사가 막혀 있습니다. 번호를 길게 눌러 복사해 주세요.'}};
+async function copyText(t){
+  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t);return true}}catch(e){}
+  try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0;pointer-events:none';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}
+}
+const gtxt=(g,i)=>String.fromCharCode(65+i)+' '+g.c.map(x=>String(x).padStart(2,'0')).join(' ');
+function flash(btn,ok){const o=btn.dataset.lbl||(btn.dataset.lbl=btn.textContent);btn.textContent=ok?'복사됨 ✓':'복사 실패';btn.classList.toggle('done',ok);clearTimeout(btn._t);btn._t=setTimeout(()=>{btn.textContent=o;btn.classList.remove('done')},1800)}
+$('copy').onclick=async()=>{if(!lastGames.length){flash($('copy'),false);return}
+  const ok=await copyText(`${state.n}회 추천\n`+lastGames.map(gtxt).join('\n'));flash($('copy'),ok);
+  if(!ok)$('gmsg').textContent='브라우저가 복사를 막았습니다. 번호를 마우스로 끌어 선택해 복사해 주세요.'};
+$('games').addEventListener('click',async e=>{const b=e.target.closest('[data-cp]');if(!b)return;const i=+b.dataset.cp,g=lastGames[i];if(!g)return;flash(b,await copyText(gtxt(g,i)))});
 const dmsg=(t,err)=>{$('dmsg').textContent=t;$('dmsg').className='msg'+(err?' err':'')};
 function mergeDraws(list){
   let added=0,bad=0;const map=new Map(extra.map(d=>[d.n,d]));
