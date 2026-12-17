@@ -97,7 +97,7 @@ textarea{width:100%;min-height:90px}
 .zbar .note{flex-basis:100%}
 .asofbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
 .asofbar label{display:flex;gap:8px;align-items:center;font-weight:700;margin-right:4px}
-.asofbar input{width:96px}
+.asofbar input{width:130px}
 .asofbar button{padding:0 12px}
 .nextres{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:15px}
 .nextres .ball{width:30px;height:30px;font-size:13px}
@@ -110,6 +110,19 @@ textarea{width:100%;min-height:90px}
 .pcard .h{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:15px}.pcard .h span{color:var(--mute);font-size:13px}
 .pb{display:inline-flex;flex-direction:column;align-items:center;gap:1px}.pb small{font-size:12px;color:var(--mute)}
 .pb .ball{width:32px;height:32px;font-size:13px}.pb.hit .ball{outline:3px solid var(--ink);outline-offset:1px}
+.ppick{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:4px}
+@media(max-width:700px){.ppick{grid-template-columns:repeat(9,minmax(0,1fr))}}
+.pbtn{min-height:44px;padding:2px;border-radius:50%;border:2px solid transparent;background:none;display:grid;place-items:center}
+.pbtn .ball{width:34px;height:34px;font-size:14px}.pbtn.on{border-color:var(--acc)}
+.prank{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.prank h3{margin:0 0 6px}.prank h3.up{color:var(--up)}.prank h3.dn{color:var(--dn)}
+.prank ol{list-style:none;margin:0;padding:0}
+.prank li{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:14px}
+.prank li .ball{width:30px;height:30px;font-size:13px}.prank li.hit .ball{outline:3px solid var(--ink);outline-offset:1px}
+.prank .rk{width:18px;color:var(--mute);text-align:right;font-size:13px}
+.pbar{flex:1;height:8px;background:var(--panel);border-radius:4px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--mute)}
+.prank div:first-child .pbar i{background:var(--up)}.prank div:last-child .pbar i{background:var(--dn)}
+#pheat rect{cursor:pointer}
 svg.zoomable{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
 svg.zoomable:active{cursor:grabbing}
 .tcard,.card{border:1px solid var(--line);border-radius:12px;padding:10px;position:relative}
@@ -148,6 +161,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <a href="#trend" data-v="trend">끝수 이평 크로스</a>
 <a href="#candle" data-v="candle">끝수 주식차트</a>
 <a href="#dist" data-v="dist">출현 분포</a>
+<a href="#pair" data-v="pair">동반 출현</a>
 <a href="#data" data-v="data">데이터</a>
 </nav>
 </header>
@@ -202,6 +216,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <h3>남들이 많이 고르는 조합 피하기</h3>
 <label class="chk"><input type="checkbox" id="av31" checked>6개 모두 31 이하 (생일 번호)</label>
 <label class="chk"><input type="checkbox" id="avap" checked>일정 간격 수열 (예: 5 10 15 20 25 30)</label>
+<label class="chk"><input type="checkbox" id="avlo">안짝꿍 쌍(함께 <input type="number" id="lok" min="0" max="40" value="10" aria-label="동반 횟수 기준" style="width:60px">회 이하)이 들어간 조합</label>
 <label class="chk"><input type="checkbox" id="avpast" checked>역대 1등 번호와 <input type="number" id="pastk" min="3" max="6" value="5" aria-label="겹치는 개수" style="width:60px">개 이상 겹치는 조합</label>
 <p class="note">당첨 확률은 같지만, 당첨됐을 때 나눠 가질 사람이 적어지는 쪽입니다.</p>
 </section>
@@ -258,6 +273,23 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <div class="parts" id="dparts"></div>
 </div>
 
+<div class="view" id="v-pair" hidden>
+<h2>동반 출현: 짝꿍과 안짝꿍</h2>
+<p class="note" style="margin-top:0">두 번호가 같은 회차 당첨번호 6개에 함께 들어간 횟수입니다(보너스 제외). 짝꿍은 함께 많이, 안짝꿍은 함께 적게 나온 번호입니다.</p>
+<div class="asofbar"><label>기준 회차 <input type="number" class="asof" id="asof-p" min="30" aria-label="기준 회차"></label><button type="button" data-as="-10">◀◀ 10회</button><button type="button" data-as="-1">◀ 1회</button><button type="button" data-as="1">1회 ▶</button><button type="button" data-as="10">10회 ▶▶</button><button type="button" data-as="latest">최신으로</button></div>
+<div class="nextres"></div>
+<p id="psum" style="font-weight:700;margin:4px 0 8px"></p>
+<div class="ppick" id="ppick"></div>
+<div class="two" style="margin-top:14px">
+<div>
+<div class="ctrls"><h3 id="phead" style="margin:0;flex:1"></h3><label>순위 <input type="number" id="ptop" min="3" max="44" value="10">위까지</label></div>
+<div class="prank"><div><h3 class="up">짝꿍 (함께 많이)</h3><ol id="phi"></ol></div><div><h3 class="dn">안짝꿍 (함께 적게)</h3><ol id="plo"></ol></div></div>
+<p class="note" id="pnote"></p>
+</div>
+<div class="card"><h3 style="margin-top:0">45×45 히트맵</h3><p class="note" style="margin-top:0">빨강은 평균보다 많이, 파랑은 적게 함께 나온 쌍입니다. 칸을 누르면 그 번호로 바뀝니다.</p><svg id="pheat"></svg></div>
+</div>
+</div>
+
 <div class="view two" id="v-data" hidden>
 <section class="panel">
 <h2>최근 당첨번호</h2>
@@ -289,7 +321,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="data.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

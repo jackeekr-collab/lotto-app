@@ -34,7 +34,7 @@ const RULES=[
 ];
 let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
-const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
+const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','ptop','avlo','lok','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
 function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
 function saveSettings(){const s={};for(const id of SET_IDS){const e=$(id);if(e)s[id]=e.type==='checkbox'?e.checked:e.value}LS.set('lotto-settings',s)}
 
@@ -75,6 +75,7 @@ function ok(c,o){
   for(const k in ends)if(ends[k]>o.emax)return false;
   if(o.av31&&c[5]<=31)return false;
   if(o.avap){const d=c[1]-c[0];let ap=true;for(let i=2;i<6;i++)if(c[i]-c[i-1]!==d){ap=false;break}if(ap)return false}
+  if(o.avlo){for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(o.pc[c[i]*46+c[j]]<=o.lok)return false}
   if(o.avpast){const ks=subsets(c,o.pastk);for(const s of ks)if(o.pset.has(s))return false}
   return true;
 }
@@ -85,8 +86,9 @@ let psCache={};
 function pastSubsets(k){const key=k+':'+N;if(psCache.key!==key){const s=new Set();for(const d of draws)for(const v of subsets(d.nums,k))s.add(v);psCache={key,s}}return psCache.s}
 function generate(){
   const {sc,fixed,pool}=state;
-  const o={omin:num('omin'),omax:num('omax'),smin:num('smin'),smax:num('smax'),cmax:num('cmax'),zmin:num('zmin'),emax:num('emax'),av31:$('av31').checked,avap:$('avap').checked,avpast:$('avpast').checked,pastk:Math.max(3,Math.min(6,Math.round(num('pastk'))||5)),pset:null};
+  const o={omin:num('omin'),omax:num('omax'),smin:num('smin'),smax:num('smax'),cmax:num('cmax'),zmin:num('zmin'),emax:num('emax'),av31:$('av31').checked,avap:$('avap').checked,avpast:$('avpast').checked,pastk:Math.max(3,Math.min(6,Math.round(num('pastk'))||5)),pset:null,avlo:$('avlo').checked,lok:num('lok'),pc:null};
   if(o.avpast)o.pset=pastSubsets(o.pastk);
+  if(o.avlo)o.pc=pairCounts(draws);
   const need=6-fixed.length,cnt=Math.max(1,Math.min(30,Math.round(num('cnt')))),ov=num('ov'),mix=$('mode').value==='mix';
   const combos=[],pick=[];
   (function rec(st){
@@ -340,19 +342,47 @@ function renderDist(){
     return `<div class="pcard" style="--pc:${PCOL[p]}"><div class="h"><b>${nm}</b><span>${xs.length}개 · ${rng}</span></div><div class="balls">${xs.map(x=>`<span class="pb${nset.has(x)?' hit':''}">${ball(x)}<small>${cnt[x]}</small></span>`).join('')||'<span class="note">해당 번호 없음</span>'}</div>${nx?`<div class="note">다음 ${nx.n}회 당첨번호 ${hit}개</div>`:''}</div>`}).join('');
 }
 
+/* ---------------- 동반 출현 (짝꿍 · 안짝꿍) ---------------- */
+function pairCounts(D){const pc=new Uint16Array(46*46);for(const d of D){const c=d.nums;for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){pc[c[i]*46+c[j]]++;pc[c[j]*46+c[i]]++}}return pc}
+let pairSel=LS.get('lotto-pairsel',11);
+function renderPair(){
+  const pc=pairCounts(CD),nx=ASOF==null?null:draws[ASOF],nset=new Set(nx?nx.nums:[]),topN=clampInt('ptop',3,44,10);
+  let sum=0,mx=0,mn=1e9;for(let i=1;i<=45;i++)for(let j=i+1;j<=45;j++){const v=pc[i*46+j];sum+=v;mx=Math.max(mx,v);mn=Math.min(mn,v)}
+  const mu=sum/990;
+  $('psum').textContent=`${CD.length}회까지 두 번호가 같은 회차에 함께 나온 횟수: 평균 ${mu.toFixed(1)}회, 최소 ${mn}회, 최대 ${mx}회`;
+  $('ppick').innerHTML=Array.from({length:45},(_,i)=>i+1).map(x=>`<button type="button" class="pbtn${x===pairSel?' on':''}" data-p="${x}" aria-pressed="${x===pairSel}">${ball(x)}</button>`).join('');
+  const others=Array.from({length:45},(_,i)=>i+1).filter(x=>x!==pairSel).map(x=>({x,v:pc[pairSel*46+x]}));
+  const hi=[...others].sort((a,b)=>b.v-a.v||a.x-b.x).slice(0,topN),lo=[...others].sort((a,b)=>a.v-b.v||a.x-b.x).slice(0,topN);
+  const row=(o,k)=>`<li class="${nset.has(o.x)&&nset.has(pairSel)?'hit':''}"><span class="rk">${k+1}</span>${ball(o.x)}<span class="pbar"><i style="width:${(o.v/mx*100).toFixed(1)}%"></i></span><b>${o.v}회</b></li>`;
+  $('phead').textContent=`${pairSel}번의 짝꿍과 안짝꿍`;
+  $('phi').innerHTML=hi.map(row).join('');$('plo').innerHTML=lo.map(row).join('');
+  $('pnote').textContent=nx?(nset.has(pairSel)?`다음 ${nx.n}회에 ${pairSel}번이 나왔고, 함께 나온 번호는 굵은 테두리로 표시했습니다.`:`다음 ${nx.n}회에는 ${pairSel}번이 나오지 않았습니다.`):'';
+  // 히트맵
+  const svg=$('pheat'),W=Math.max(svg.clientWidth||600,300),L=22,cs=(W-L-2)/45,H=L+cs*45+2;
+  const col=v=>{const t=Math.max(-1,Math.min(1,(v-mu)/(Math.max(mx-mu,mu-mn)||1)));return t>=0?`rgba(214,69,69,${(t*.95).toFixed(3)})`:`rgba(47,111,214,${(-t*.95).toFixed(3)})`};
+  let s='';for(let i=1;i<=45;i++){if(i%5===0||i===1){s+=`<text x="${L-3}" y="${L+(i-.5)*cs+4}" text-anchor="end">${i}</text><text x="${L+(i-.5)*cs}" y="${L-5}" text-anchor="middle">${i}</text>`}
+    for(let j=1;j<=45;j++){if(i===j)continue;s+=`<rect x="${(L+(j-1)*cs).toFixed(1)}" y="${(L+(i-1)*cs).toFixed(1)}" width="${(cs+.3).toFixed(2)}" height="${(cs+.3).toFixed(2)}" fill="${col(pc[i*46+j])}" data-i="${i}" data-j="${j}"/>`}}
+  s+=`<rect x="${L}" y="${L+(pairSel-1)*cs}" width="${cs*45}" height="${cs}" fill="none" stroke="var(--ink)" stroke-width="1.5"/><rect x="${L+(pairSel-1)*cs}" y="${L}" width="${cs}" height="${cs*45}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML=s;
+  svg.onpointermove=ev=>{const r=ev.target;if(!r.dataset||!r.dataset.i)return hideTip();showTip(ev,`${r.dataset.i}번 · ${r.dataset.j}번: 함께 ${pc[r.dataset.i*46+ +r.dataset.j]}회`)};
+  svg.onpointerleave=hideTip;
+  svg.onclick=ev=>{const r=ev.target;if(r.dataset&&r.dataset.i){pairSel=+r.dataset.i;LS.set('lotto-pairsel',pairSel);renderPair()}};
+}
+$('ppick').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pairSel=+b.dataset.p;LS.set('lotto-pairsel',pairSel);renderPair()});
+
 /* ---------------- 화면 전환 ---------------- */
-const VIEWS=['pick','trend','candle','dist','data'];
+const VIEWS=['pick','trend','candle','dist','pair','data'];
 let view='pick';
 function render(){
   $('status').textContent=`${N}회까지 당첨번호 반영 · ${N+1}회 분석`+(N>baseLast?` (직접 추가 ${N-baseLast}회 포함)`:'');
   for(const v of VIEWS)$('v-'+v).hidden=v!==view;
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  if(view==='trend'||view==='candle'||view==='dist')setCD();
-  if(view==='pick')renderPick();else if(view==='trend')renderTrend();else if(view==='candle')renderCandle();else if(view==='dist')renderDist();else renderData();
+  if(view==='trend'||view==='candle'||view==='dist'||view==='pair')setCD();
+  if(view==='pick')renderPick();else if(view==='trend')renderTrend();else if(view==='candle')renderCandle();else if(view==='dist')renderDist();else if(view==='pair')renderPair();else renderData();
 }
 function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'pick';render()}
 addEventListener('hashchange',route);
-let rw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==rw){rw=w;if(view==='trend'||view==='candle'||view==='dist')render()}});ro.observe(document.body);
+let rw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==rw){rw=w;if(view!=='pick'&&view!=='data')render()}});ro.observe(document.body);
 
 $('cend').innerHTML=Array.from({length:10},(_,k)=>`<option value="${k}">${k}끝 (${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===k).join('·')})</option>`).join('');
 document.addEventListener('input',e=>{if(SET_IDS.includes(e.target.id)){if(e.target.id==='trrange')Z.trend=null;if(e.target.id==='crange'||e.target.id==='cunit')Z.candle=null;saveSettings();seed=s0;render()}});
