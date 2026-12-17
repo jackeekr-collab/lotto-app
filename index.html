@@ -191,7 +191,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <h3>남들이 많이 고르는 조합 피하기</h3>
 <label class="chk"><input type="checkbox" id="av31" checked>6개 모두 31 이하 (생일 번호)</label>
 <label class="chk"><input type="checkbox" id="avap" checked>일정 간격 수열 (예: 5 10 15 20 25 30)</label>
-<label class="chk"><input type="checkbox" id="avpast" checked>역대 1등 번호와 같은 조합</label>
+<label class="chk"><input type="checkbox" id="avpast" checked>역대 1등 번호와 <input type="number" id="pastk" min="3" max="6" value="5" aria-label="겹치는 개수" style="width:60px">개 이상 겹치는 조합</label>
 <p class="note">당첨 확률은 같지만, 당첨됐을 때 나눠 가질 사람이 적어지는 쪽입니다.</p>
 </section>
 </div>
@@ -267,7 +267,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="data.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

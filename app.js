@@ -34,7 +34,7 @@ const RULES=[
 ];
 let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
-const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
+const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
 function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
 function saveSettings(){const s={};for(const id of SET_IDS){const e=$(id);if(e)s[id]=e.type==='checkbox'?e.checked:e.value}LS.set('lotto-settings',s)}
 
@@ -74,12 +74,18 @@ function ok(c,o){
   for(const k in ends)if(ends[k]>o.emax)return false;
   if(o.av31&&c[5]<=31)return false;
   if(o.avap){const d=c[1]-c[0];let ap=true;for(let i=2;i<6;i++)if(c[i]-c[i-1]!==d){ap=false;break}if(ap)return false}
-  if(o.avpast&&pastSet.has(c.join(',')))return false;
+  if(o.avpast){const ks=subsets(c,o.pastk);for(const s of ks)if(o.pset.has(s))return false}
   return true;
 }
+// 번호 묶음을 비트 합으로 표현 (2^45 < 2^53)
+const BIT=[];for(let x=0;x<=45;x++)BIT[x]=2**x;
+function subsets(c,k){const out=[];(function r(st,acc,d){if(d===k){out.push(acc);return}for(let i=st;i<=c.length-(k-d);i++)r(i+1,acc+BIT[c[i]],d+1)})(0,0,0);return out}
+let psCache={};
+function pastSubsets(k){const key=k+':'+N;if(psCache.key!==key){const s=new Set();for(const d of draws)for(const v of subsets(d.nums,k))s.add(v);psCache={key,s}}return psCache.s}
 function generate(){
   const {sc,fixed,pool}=state;
-  const o={omin:num('omin'),omax:num('omax'),smin:num('smin'),smax:num('smax'),cmax:num('cmax'),zmin:num('zmin'),emax:num('emax'),av31:$('av31').checked,avap:$('avap').checked,avpast:$('avpast').checked};
+  const o={omin:num('omin'),omax:num('omax'),smin:num('smin'),smax:num('smax'),cmax:num('cmax'),zmin:num('zmin'),emax:num('emax'),av31:$('av31').checked,avap:$('avap').checked,avpast:$('avpast').checked,pastk:Math.max(3,Math.min(6,Math.round(num('pastk'))||5)),pset:null};
+  if(o.avpast)o.pset=pastSubsets(o.pastk);
   const need=6-fixed.length,cnt=Math.max(1,Math.min(30,Math.round(num('cnt')))),ov=num('ov'),mix=$('mode').value==='mix';
   const combos=[],pick=[];
   (function rec(st){
