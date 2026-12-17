@@ -119,6 +119,9 @@ function generate(){
 }
 function renderPick(){
   compute();
+  {const dm=$('dmode').value;document.querySelectorAll('#pmodebtn .subtab').forEach(b=>{const on=b.dataset.m===dm;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+   const cnt=Array(46).fill(0);for(const d of draws)for(const x of d.nums)cnt[x]++;const{part}=partsOf(cnt,dm);
+   for(let p=0;p<6;p++){const xs=[];for(let x=1;x<=45;x++)if(part[x]===p)xs.push(x);$('wpl'+(p+1)).innerHTML=xs.length?xs.map(x=>ball(x)).join(''):'<small>번호 없음</small>'}}
   const {n,ex,sc,fixed,mex,rank,pool}=state,nex=Object.keys(ex).length;
   $('gtitle').textContent=`${n}회 추천 조합`;
   $('rules').innerHTML=RULES.map(r=>`<div class="rule"><input type="checkbox" id="r_${r.id}" data-r="${r.id}" ${ruleOn[r.id]?'checked':''}><label for="r_${r.id}">${r.name} · ${r.list.length}개</label><div class="nums">${r.list.join(' ')}</div></div>`).join('');
@@ -366,9 +369,9 @@ function renderTrack(){
   applySort($('pttab').closest('table'));
 }
 let distMode=LS.get('lotto-distmode','z');
-document.querySelectorAll('.subtab').forEach(b=>b.addEventListener('click',()=>{distMode=b.dataset.m;LS.set('lotto-distmode',distMode);render()}));
+document.querySelectorAll('#v-dist .subtab').forEach(b=>b.addEventListener('click',()=>{distMode=b.dataset.m;LS.set('lotto-distmode',distMode);render()}));
 function renderDist(){
-  document.querySelectorAll('.subtab').forEach(b=>{const on=b.dataset.m===distMode;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+  document.querySelectorAll('#v-dist .subtab').forEach(b=>{const on=b.dataset.m===distMode;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
   $('dmdesc').textContent=distMode==='z'?'평균과 표준편차로 -2σ, -1σ, 평균, +1σ, +2σ에서 잘라 6파트로 나눕니다. 가운데 파트에 번호가 몰리고 양 끝 파트는 번호가 적습니다.':'출현 횟수 순으로 줄 세워 7~8개씩 6파트로 나눕니다. 파트마다 번호 수가 비슷해서 파트끼리 비교하기 쉽습니다.';
   const mode=distMode,cnt=Array(46).fill(0);for(const d of CD)for(const x of d.nums)cnt[x]++;
   const{part,mu,sd,cuts}=partsOf(cnt,mode),nx=ASOF==null?null:draws[ASOF],nset=new Set(nx?nx.nums:[]);
@@ -456,6 +459,7 @@ $('minis').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.pre
 $('trends').addEventListener('click',e=>{const b=e.target.closest('[data-big]');let k=null;
   if(b)k=+b.dataset.big;else{const sv=e.target.closest('svg');if(!sv||sv._moved)return;k=+sv.closest('.tcard').dataset.e}
   focusEnd=focusEnd===k?null:k;renderTrend();$('trends').scrollIntoView({block:'nearest'})});
+document.querySelectorAll('#pmodebtn .subtab').forEach(b=>b.addEventListener('click',()=>{$('dmode').value=b.dataset.m;saveSettings();seed=s0;render()}));
 $('clearman').onclick=()=>{manual={};LS.set('lotto-manual',manual);seed=s0;render()};
 $('regen').onclick=()=>{seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;render()};
 $('copy').onclick=async()=>{const t=lastGames.map((g,i)=>String.fromCharCode(65+i)+' '+g.c.map(x=>String(x).padStart(2,'0')).join(' ')).join('\n');try{await navigator.clipboard.writeText(`${N+1}회 추천\n`+t);$('gmsg').textContent='복사했습니다.'}catch(e){$('gmsg').textContent='복사가 막혀 있습니다. 번호를 길게 눌러 복사해 주세요.'}};

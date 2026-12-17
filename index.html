@@ -103,7 +103,8 @@ textarea{width:100%;min-height:90px}
 .nextres .ball{width:30px;height:30px;font-size:13px}
 .nextres .plus{color:var(--mute)}
 .nextres .note{flex-basis:100%}
-.wps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wprows{display:grid;gap:4px}.wprow{display:grid;grid-template-columns:52px minmax(0,1fr) 72px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.wprow label{font-weight:700;font-size:14px}.wpb{display:flex;flex-wrap:wrap;gap:2px}.wpb .ball{width:22px;height:22px;font-size:11px}.wpb small{color:var(--mute);font-size:13px}
 .wps label{display:flex;gap:6px;align-items:center;font-size:14px}.wps input{width:100%}
 .parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:12px}
 .pcard{border:1px solid var(--line);border-left:6px solid var(--pc);border-radius:12px;padding:10px}
@@ -220,15 +221,16 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <div class="row"><label for="pwg">짝꿍 1쌍마다 가산점</label><div class="in"><input type="number" id="pwg" min="0" max="5" step="0.5" value="1"></div></div>
 <div class="row"><label for="pbmax">조합 하나에 안짝꿍 쌍 최대 (고정수끼리 쌍은 빼고 셈)</label><div class="in"><input type="number" id="pbmax" min="0" max="15" value="1">쌍</div></div>
 <div class="row"><label for="pwb">안짝꿍 1쌍마다 감점</label><div class="in"><input type="number" id="pwb" min="0" max="10" step="0.5" value="2"></div></div>
-<h3>파트 나누는 방법 (아래 두 항목에 적용)</h3>
-<div class="row"><label for="dmode">파트 기준</label><div class="in"><select id="dmode"><option value="z" selected>정규분포 구간 (σ)</option><option value="q">같은 개수씩 (7~8개)</option></select></div></div>
+<h3>출현 분포 파트 반영</h3>
+<p class="note" style="margin:0 0 6px">어느 방식으로 나눈 파트를 쓸지 고르세요. 아래 파트별 가중치와 연속 미출현 가점에 함께 적용됩니다.</p>
+<select id="dmode" hidden><option value="z" selected>z</option><option value="q">q</option></select>
+<div class="subtabs" role="tablist" id="pmodebtn"><button type="button" class="subtab" data-m="z" role="tab">기존 (σ 구간)</button><button type="button" class="subtab" data-m="q" role="tab">새로 (7~8개씩)</button></div>
+<p class="note" style="margin:4px 0 6px">파트별 가중치: 파트1은 가장 적게, 파트6은 가장 많이 나온 번호 묶음입니다. 많이 나온 파트에 더 주려면 5·6에 1~2를 넣어 보세요.</p>
+<div class="wprows"><div class="wprow"><label for="wp1">파트1</label><span class="wpb" id="wpl1"></span><input type="number" id="wp1" min="-5" max="5" step="0.5" value="0"></div><div class="wprow"><label for="wp2">파트2</label><span class="wpb" id="wpl2"></span><input type="number" id="wp2" min="-5" max="5" step="0.5" value="0"></div><div class="wprow"><label for="wp3">파트3</label><span class="wpb" id="wpl3"></span><input type="number" id="wp3" min="-5" max="5" step="0.5" value="0"></div><div class="wprow"><label for="wp4">파트4</label><span class="wpb" id="wpl4"></span><input type="number" id="wp4" min="-5" max="5" step="0.5" value="0"></div><div class="wprow"><label for="wp5">파트5</label><span class="wpb" id="wpl5"></span><input type="number" id="wp5" min="-5" max="5" step="0.5" value="0"></div><div class="wprow"><label for="wp6">파트6</label><span class="wpb" id="wpl6"></span><input type="number" id="wp6" min="-5" max="5" step="0.5" value="0"></div></div>
 <h3>연속 미출현 파트 가점</h3>
 <label class="chk"><input type="checkbox" id="pmon">‘출현 분포’ 탭의 분포 기준 회차로 나눈 파트 중</label>
 <div class="row"><label for="pmk">연속으로 안 나온 회차가</label><div class="in"><input type="number" id="pmk" min="1" max="20" value="2">회 이상이면</div></div>
 <div class="row"><label for="pmw">그 파트 번호마다 가점</label><div class="in"><input type="number" id="pmw" min="0" max="5" step="0.5" value="1"></div></div>
-<h3>출현 분포 파트별 가중치</h3>
-<p class="note" style="margin:0 0 6px">파트1은 가장 적게, 파트6은 가장 많이 나온 번호 묶음입니다(‘출현 분포’ 탭 참고). 많이 나온 파트에 더 주려면 5·6에 1~2를 넣어 보세요.</p>
-<div class="wps"><label>1 <input type="number" id="wp1" min="-5" max="5" step="0.5" value="0"></label><label>2 <input type="number" id="wp2" min="-5" max="5" step="0.5" value="0"></label><label>3 <input type="number" id="wp3" min="-5" max="5" step="0.5" value="0"></label><label>4 <input type="number" id="wp4" min="-5" max="5" step="0.5" value="0"></label><label>5 <input type="number" id="wp5" min="-5" max="5" step="0.5" value="0"></label><label>6 <input type="number" id="wp6" min="-5" max="5" step="0.5" value="0"></label></div>
 </section>
 <section class="panel">
 <h2>3. 조합 조건</h2>
@@ -358,7 +360,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="data.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
