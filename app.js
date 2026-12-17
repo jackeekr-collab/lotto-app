@@ -411,22 +411,12 @@ function renderPair(){
   $('phead').textContent=`${pairSel}번의 짝꿍과 안짝꿍`;
   $('phi').innerHTML=hi.map(row).join('');$('plo').innerHTML=lo.map(row).join('');
   $('pnote').textContent=nx?(nset.has(pairSel)?`다음 ${nx.n}회에 ${pairSel}번이 나왔고, 함께 나온 번호는 굵은 테두리로 표시했습니다.`:`다음 ${nx.n}회에는 ${pairSel}번이 나오지 않았습니다.`):'';
-  // 히트맵
-  const svg=$('pheat'),W=Math.max(svg.clientWidth||600,300),L=22,cs=(W-L-2)/45,H=L+cs*45+2;
-  const col=v=>{const t=Math.max(-1,Math.min(1,(v-mu)/(Math.max(mx-mu,mu-mn)||1)));return t>=0?`rgba(214,69,69,${(t*.95).toFixed(3)})`:`rgba(47,111,214,${(-t*.95).toFixed(3)})`};
-  let s='';for(let i=1;i<=45;i++){if(i%5===0||i===1){s+=`<text x="${L-3}" y="${L+(i-.5)*cs+4}" text-anchor="end">${i}</text><text x="${L+(i-.5)*cs}" y="${L-5}" text-anchor="middle">${i}</text>`}
-    for(let j=1;j<=45;j++){if(i===j)continue;s+=`<rect x="${(L+(j-1)*cs).toFixed(1)}" y="${(L+(i-1)*cs).toFixed(1)}" width="${(cs+.3).toFixed(2)}" height="${(cs+.3).toFixed(2)}" fill="${col(pc[i*46+j])}" data-i="${i}" data-j="${j}"/>`}}
-  s+=`<rect x="${L}" y="${L+(pairSel-1)*cs}" width="${cs*45}" height="${cs}" fill="none" stroke="var(--ink)" stroke-width="1.5"/><rect x="${L+(pairSel-1)*cs}" y="${L}" width="${cs}" height="${cs*45}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML=s;
-  svg.onpointermove=ev=>{const r=ev.target;if(!r.dataset||!r.dataset.i)return hideTip();showTip(ev,`${r.dataset.i}번 · ${r.dataset.j}번: 함께 ${pc[r.dataset.i*46+ +r.dataset.j]}회`)};
-  svg.onpointerleave=hideTip;
-  svg.onclick=ev=>{const r=ev.target;if(r.dataset&&r.dataset.i){pairSel=+r.dataset.i;LS.set('lotto-pairsel',pairSel);renderPair()}};
   // 전체 번호 짝꿍·안짝꿍 표
-  const tn=clampInt('ptab',1,10,5),cell=o=>`<td class="pc" data-v="${o.v}"><span class="pcell">${ball(o.x)}<b>${o.v}</b></span></td>`;
-  $('pallhead').innerHTML=`<tr><th>번호</th>${Array.from({length:tn},(_,k)=>`<th class="up">짝꿍 ${k+1}위</th>`).join('')}${Array.from({length:tn},(_,k)=>`<th class="dn">안짝꿍 ${k+1}위</th>`).join('')}</tr>`;
+  const tn=clampInt('ptab',1,10,5),grp=(arr,cls)=>`<td class="${cls}" data-v="${arr[0].v}"><span class="pgrp">${arr.map(o=>`<span class="pcell" title="함께 ${o.v}회">${ball(o.x)}</span>`).join('')}</span></td>`;
+  $('pallhead').innerHTML=`<tr><th>번호</th><th class="up">짝꿍 (함께 많이 나온 순)</th><th class="dn">안짝꿍 (함께 적게 나온 순)</th></tr>`;
   let rows='';for(let x=1;x<=45;x++){const o=[];for(let y=1;y<=45;y++)if(y!==x)o.push({x:y,v:pc[x*46+y]});
     const hi2=[...o].sort((a,b)=>b.v-a.v||a.x-b.x).slice(0,tn),lo2=[...o].sort((a,b)=>a.v-b.v||a.x-b.x).slice(0,tn);
-    rows+=`<tr data-r="${x}" class="${x===pairSel?'sel':''}"><td data-v="${x}">${ball(x)}<span class="sr">${x}</span></td>${hi2.map(cell).join('')}${lo2.map(cell).join('')}</tr>`}
+    rows+=`<tr data-r="${x}" class="${x===pairSel?'sel':''}"><td data-v="${x}">${ball(x)}</td>${grp(hi2,'gup')}${grp(lo2,'gdn')}</tr>`}
   $('pall').innerHTML=rows;applySort($('pall').closest('table'));
 }
 $('pall').addEventListener('click',e=>{const tr=e.target.closest('tr[data-r]');if(!tr)return;const b=e.target.closest('.pcell');pairSel=b?+b.querySelector('.ball').textContent:+tr.dataset.r;LS.set('lotto-pairsel',pairSel);renderPair();$('phead').scrollIntoView({block:'center'})});
