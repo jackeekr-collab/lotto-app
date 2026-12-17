@@ -34,7 +34,7 @@ const RULES=[
 ];
 let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
-const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','ptop','avlo','lok','pon','pn','pwg','pwb','pbmax','scmin','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
+const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','ptop','avlo','lok','pon','pn','pwg','pwb','pbmax','scmin','pbase','ptn','pmon','pmk','pmw','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
 function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
 function saveSettings(){const s={};for(const id of SET_IDS){const e=$(id);if(e)s[id]=e.type==='checkbox'?e.checked:e.value}LS.set('lotto-settings',s)}
 
@@ -50,7 +50,10 @@ function scores(n){
   const z=key=>{const v=[];for(let x=1;x<=45;x++)v.push(raw[x][key]);const mu=v.reduce((a,b)=>a+b)/45;const sd=Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/45)||1;return v.map(t=>(t-mu)/sd)};
   const zh=z('rec'),zb=z('def'),zc=z('gap'),ze=z('up'),wh=num('wh'),wb=num('wb'),wc=num('wc'),we=num('we');
   const pt=partsOf(all,$('dmode').value).part,wp=[1,2,3,4,5,6].map(i=>num('wp'+i));
-  for(let x=1;x<=45;x++){raw[x].part=pt[x];raw[x].s=wh*zh[x-1]+wb*zb[x-1]+wc*zc[x-1]+we*ze[x-1]+wp[pt[x]]}
+  let mb=Array(6).fill(0);
+  if($('pmon').checked){const T=partTrack(baseIdx(n-1),n-1),ms=Math.max(1,Math.round(num('pmk'))),mw=num('pmw');if(T)for(let p=0;p<6;p++)if(T.k[p]&&T.streak[p]>=ms)mb[p]=mw;
+    for(let x=1;x<=45;x++)raw[x].mpart=T?T.part[x]:-1}
+  for(let x=1;x<=45;x++){raw[x].part=pt[x];raw[x].s=wh*zh[x-1]+wb*zb[x-1]+wc*zc[x-1]+we*ze[x-1]+wp[pt[x]]+(raw[x].mpart>=0&&raw[x].mpart!=null?mb[raw[x].mpart]:0)}
   return raw;
 }
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
@@ -328,6 +331,32 @@ function partsOf(cnt,mode){
   for(let x=1;x<=45;x++){const c=cnt[x];part[x]=c<cuts[0]?0:c<cuts[1]?1:c<cuts[2]?2:c<cuts[3]?3:c<cuts[4]?4:5}
   return{part,mu,sd,cuts};
 }
+// 분포 기준 회차(고정): 그 회차까지 누적으로 파트 소속을 정함. len = 쓸 수 있는 회차 수
+function baseIdx(len){const v=parseInt($('pbase').value,10);return isNaN(v)?Math.max(30,len-30):Math.max(30,Math.min(len,v))}
+// draws[0..base-1]로 파트를 정하고, base+1 ~ end 회차의 파트별 출현 수를 셈
+function partTrack(base,end){
+  if(base>=end)return null;
+  const cnt=Array(46).fill(0);for(let i=0;i<base;i++)for(const x of draws[i].nums)cnt[x]++;
+  const{part}=partsOf(cnt,$('dmode').value),k=Array(6).fill(0);for(let x=1;x<=45;x++)k[part[x]]++;
+  const rows=[];for(let i=base;i<end;i++){const c=Array(6).fill(0);for(const x of draws[i].nums)c[part[x]]++;rows.push({n:draws[i].n,c})}
+  const streak=Array(6).fill(0);for(let p=0;p<6;p++){for(let i=rows.length-1;i>=0&&rows[i].c[p]===0;i--)streak[p]++}
+  return{part,k,rows,streak,base};
+}
+function renderTrack(){
+  const end=CD.length,base=baseIdx(end),T=partTrack(base,end),rn=clampInt('ptn',5,200,20);
+  $('pbase').placeholder=`${Math.max(30,end-30)} (자동)`;
+  if(!T){$('ptsum').innerHTML='';$('pttab').innerHTML=`<tr><td colspan="8">분포 기준 회차를 ${end}회보다 앞으로 잡아 주세요.</td></tr>`;return}
+  const nx=ASOF==null?null:draws[ASOF];
+  const recent=T.rows.slice(-rn),ex=p=>T.k[p]*6/45;
+  $('ptinfo').textContent=`파트 소속은 ${T.base}회까지 누적으로 고정했고, ${T.base+1}~${end}회(${T.rows.length}회)의 출현을 셉니다.`;
+  $('ptsum').innerHTML=PNAME.map((nm,p)=>{const got=recent.reduce((a,r)=>a+r.c[p],0),e=ex(p)*recent.length,st=T.streak[p],hot=st>=2&&ex(p)>=0.5;
+    const nh=nx?(()=>{let c=0;for(const x of nx.nums)if(T.part[x]===p)c++;return c})():null;
+    return `<div class="pcard${hot?' alert':''}" style="--pc:${PCOL[p]}"><div class="h"><b>${nm}</b><span>${T.k[p]}개 번호 · 회당 기대 ${ex(p).toFixed(2)}개</span></div>
+    <div class="big2"><b>${st}</b>회 연속 미출현</div>
+    <div class="note">최근 ${recent.length}회 출현 ${got}개 / 기대 ${e.toFixed(1)}개 (${got>=e?'+':''}${(got-e).toFixed(1)})</div>
+    ${nh!=null?`<div class="note">다음 ${nx.n}회: <b>${nh}개</b> 출현</div>`:''}</div>`}).join('');
+  $('pttab').innerHTML=recent.slice().reverse().map(r=>`<tr><td>${r.n}회</td>${r.c.map((v,p)=>`<td class="${v===0?(ex(p)>=0.5?'z0 strong':'z0'):''}" style="${v?`background:color-mix(in srgb,${PCOL[p]} ${Math.min(90,v*30)}%,transparent)`:''}">${v}</td>`).join('')}<td>${draws[r.n-1].nums.join(' ')}</td></tr>`).join('');
+}
 function renderDist(){
   const mode=$('dmode').value,cnt=Array(46).fill(0);for(const d of CD)for(const x of d.nums)cnt[x]++;
   const{part,mu,sd,cuts}=partsOf(cnt,mode),nx=ASOF==null?null:draws[ASOF],nset=new Set(nx?nx.nums:[]);
@@ -352,6 +381,7 @@ function renderDist(){
     const rng=xs.length?`${Math.min(...xs.map(x=>cnt[x]))}~${Math.max(...xs.map(x=>cnt[x]))}회`:'';
     const hit=xs.filter(x=>nset.has(x)).length;
     return `<div class="pcard" style="--pc:${PCOL[p]}"><div class="h"><b>${nm}</b><span>${xs.length}개 · ${rng}</span></div><div class="balls">${xs.map(x=>`<span class="pb${nset.has(x)?' hit':''}">${ball(x)}<small>${cnt[x]}</small></span>`).join('')||'<span class="note">해당 번호 없음</span>'}</div>${nx?`<div class="note">다음 ${nx.n}회 당첨번호 ${hit}개</div>`:''}</div>`}).join('');
+  renderTrack();
 }
 
 /* ---------------- 동반 출현 (짝꿍 · 안짝꿍) ---------------- */
