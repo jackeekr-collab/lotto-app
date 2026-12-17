@@ -34,7 +34,7 @@ const RULES=[
 ];
 let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
-const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','ptop','avlo','lok','pon','pn','pwg','pwb','pbmax','scmin','pbase','ptn','pmon','pmk','pmw','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
+const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','ptop','avlo','lok','pon','pn','pwg','pwb','pbmax','scmin','pbase','ptn','ptacc','ptsort','pmon','pmk','pmw','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
 function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
 function saveSettings(){const s={};for(const id of SET_IDS){const e=$(id);if(e)s[id]=e.type==='checkbox'?e.checked:e.value}LS.set('lotto-settings',s)}
 
@@ -347,15 +347,21 @@ function renderTrack(){
   $('pbase').placeholder=`${Math.max(30,end-30)} (자동)`;
   if(!T){$('ptsum').innerHTML='';$('pttab').innerHTML=`<tr><td colspan="8">분포 기준 회차를 ${end}회보다 앞으로 잡아 주세요.</td></tr>`;return}
   const nx=ASOF==null?null:draws[ASOF];
+  const acc=clampInt('ptacc',1,50,1),asc=$('ptsort').value==='asc';
+  // 누적 N회: 각 행 = 그 회차 포함 직전 N회 합 (파트 소속은 고정이라 기준 이전 회차도 같은 소속으로 셈)
+  const one=i=>{const c=Array(6).fill(0);for(const x of draws[i].nums)c[T.part[x]]++;return c};
+  if(acc>1)T.rows=T.rows.map((r,j)=>{const i=T.base+j,c=Array(6).fill(0);for(let q=Math.max(0,i-acc+1);q<=i;q++){const o=one(q);for(let p=0;p<6;p++)c[p]+=o[p]}return{n:r.n,c,raw:r.c}});
   const recent=T.rows.slice(-rn),ex=p=>T.k[p]*6/45;
   $('ptinfo').textContent=`파트 소속은 ${T.base}회까지 누적으로 고정했고, ${T.base+1}~${end}회(${T.rows.length}회)의 출현을 셉니다.`;
-  $('ptsum').innerHTML=PNAME.map((nm,p)=>{const got=recent.reduce((a,r)=>a+r.c[p],0),e=ex(p)*recent.length,st=T.streak[p],hot=st>=2&&ex(p)>=0.5;
+  $('ptsum').innerHTML=PNAME.map((nm,p)=>{const got=recent.reduce((a,r)=>a+(r.raw?r.raw[p]:r.c[p]),0),e=ex(p)*recent.length,st=T.streak[p],hot=st>=2&&ex(p)>=0.5;
     const nh=nx?(()=>{let c=0;for(const x of nx.nums)if(T.part[x]===p)c++;return c})():null;
     return `<div class="pcard${hot?' alert':''}" style="--pc:${PCOL[p]}"><div class="h"><b>${nm}</b><span>${T.k[p]}개 번호 · 회당 기대 ${ex(p).toFixed(2)}개</span></div>
     <div class="big2"><b>${st}</b>회 연속 미출현</div>
-    <div class="note">최근 ${recent.length}회 출현 ${got}개 / 기대 ${e.toFixed(1)}개 (${got>=e?'+':''}${(got-e).toFixed(1)})</div>
+    ${acc>1?(()=>{const lr=T.rows[T.rows.length-1],v=lr.c[p],ea=ex(p)*acc;return `<div class="note">최근 ${acc}회 누적 ${v}개 / 기대 ${ea.toFixed(1)}개 (${v>=ea?'+':''}${(v-ea).toFixed(1)})</div>`})():`<div class="note">최근 ${recent.length}회 출현 ${got}개 / 기대 ${e.toFixed(1)}개 (${got>=e?'+':''}${(got-e).toFixed(1)})</div>`}
     ${nh!=null?`<div class="note">다음 ${nx.n}회: <b>${nh}개</b> 출현</div>`:''}</div>`}).join('');
-  $('pttab').innerHTML=recent.slice().reverse().map(r=>`<tr><td>${r.n}회</td>${r.c.map((v,p)=>`<td class="${v===0?(ex(p)>=0.5?'z0 strong':'z0'):''}" style="${v?`background:color-mix(in srgb,${PCOL[p]} ${Math.min(90,v*30)}%,transparent)`:''}">${v}</td>`).join('')}<td>${draws[r.n-1].nums.join(' ')}</td></tr>`).join('');
+  const ord=asc?recent:recent.slice().reverse();
+  $('pthead').innerHTML=`<tr><th>${acc>1?`회차 (직전 ${acc}회 합)`:'회차'}</th>${PNAME.map((_,p)=>`<th>파트${p+1}<small>기대 ${(ex(p)*acc).toFixed(1)}</small></th>`).join('')}<th>당첨번호</th></tr>`;
+  $('pttab').innerHTML=ord.map(r=>`<tr><td>${acc>1?`${Math.max(1,r.n-acc+1)}~${r.n}회`:r.n+'회'}</td>${r.c.map((v,p)=>{const e=ex(p)*acc;return `<td class="${v===0?(e>=0.5?'z0 strong':'z0'):''}" style="${v?`background:color-mix(in srgb,${PCOL[p]} ${Math.min(90,Math.round(v/Math.max(e,0.3)*35))}%,transparent)`:''}">${v}</td>`}).join('')}<td>${draws[r.n-1].nums.join(' ')}</td></tr>`).join('');
 }
 function renderDist(){
   const mode=$('dmode').value,cnt=Array(46).fill(0);for(const d of CD)for(const x of d.nums)cnt[x]++;
