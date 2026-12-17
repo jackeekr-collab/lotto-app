@@ -156,9 +156,9 @@ function attachZoom(svg,k,geo){
   const pts=new Map();let last=0,pinch=null;
   const frac=x=>{const r=svg.getBoundingClientRect(),g=geo();return Math.max(0,Math.min(1,((x-r.left)*g.W/r.width-g.l)/g.w))};
   svg.addEventListener('wheel',ev=>{ev.preventDefault();zoomAt(k,ev.deltaY>0?1.15:1/1.15,frac(ev.clientX))},{passive:false});
-  svg.addEventListener('pointerdown',ev=>{try{svg.setPointerCapture(ev.pointerId)}catch(e){}pts.set(ev.pointerId,ev.clientX);last=ev.clientX;
+  svg.addEventListener('pointerdown',ev=>{try{svg.setPointerCapture(ev.pointerId)}catch(e){}pts.set(ev.pointerId,ev.clientX);last=ev.clientX;svg._x0=ev.clientX;svg._moved=false;
     if(pts.size===2){const[a,b]=[...pts.values()];const w=zwin(k);pinch={d:Math.abs(a-b)||1,w,f:frac((a+b)/2)}}});
-  svg.addEventListener('pointermove',ev=>{if(!pts.has(ev.pointerId))return;pts.set(ev.pointerId,ev.clientX);
+  svg.addEventListener('pointermove',ev=>{if(!pts.has(ev.pointerId))return;pts.set(ev.pointerId,ev.clientX);if(Math.abs(ev.clientX-svg._x0)>6||pts.size>1)svg._moved=true;
     if(pts.size>=2&&pinch){const[a,b]=[...pts.values()],d=Math.abs(a-b)||1,z=Z[k];const anchor=pinch.w.start+pinch.f*(pinch.w.span-1);
       z.span=Math.max(Math.min(zMin(k),draws.length),Math.min(draws.length,pinch.w.span*pinch.d/d));z.end=anchor+(1-pinch.f)*(z.span-1);sched(k)}
     else{const r=svg.getBoundingClientRect(),g=geo();const dx=(ev.clientX-last)*g.W/r.width/g.w;last=ev.clientX;if(dx)panBy(k,dx)}});
@@ -168,15 +168,18 @@ function attachZoom(svg,k,geo){
 function xTicks(start,end,W,l,r){const nx=Math.max(2,Math.floor((W-l-r)/80));const out=[];for(let k=0;k<=nx;k++)out.push(Math.round(start+(end-start)*k/nx));return out}
 
 /* ---------------- 끝수 이평 크로스 ---------------- */
+let focusEnd=null;
 function renderTrend(){
-  const win=clampInt('trwin',1,100,3),cols=+$('trsize').value,mas=MA.trend,S=mas[0],L=mas[1];
+  const win=clampInt('trwin',1,100,3),cols=focusEnd!=null?1:+$('trsize').value,mas=MA.trend,S=mas[0],L=mas[1];
   $('trends').style.setProperty('--cols',cols);
   $('trlegend').innerHTML=`<span><span class="sw" style="background:var(--mute)"></span>${win===1?'회차별 출현 수':win+'회 누적 출현 수'}(점선)</span>`+mas.map((p,i)=>`<span><span class="sw" style="background:${maColor('trend',i)}"></span>${p}이평</span>`).join('')+(mas.length>=2?`<span>▲ 골든크로스 · ▼ 데드크로스 (${S}·${L}이평)</span>`:'');
   const ec=endCounts(),n=draws.length,{start,end}=zwin('trend');
   const box=$('trends');
-  if(box.children.length!==10)box.innerHTML=Array.from({length:10},()=>`<div class="tcard"><div class="h"><b></b><span></span></div><svg class="zoomable"></svg></div>`).join('');
-  const H=cols===1?320:cols===2?240:170,m={l:28,r:10,t:12,b:22};
+  if(box.children.length!==10)box.innerHTML=Array.from({length:10},(_,e)=>`<div class="tcard" data-e="${e}"><div class="h"><b></b><span></span><button type="button" class="big" data-big="${e}">크게 보기</button></div><svg class="zoomable"></svg></div>`).join('');
+  [...box.children].forEach((c,e)=>{c.hidden=focusEnd!=null&&focusEnd!==e;c.querySelector('.big').textContent=focusEnd===e?'10개 모두 보기':'크게 보기'});
+  const H=focusEnd!=null?Math.max(360,Math.min(560,Math.round(innerHeight*0.6))):cols===1?320:cols===2?240:170,m={l:28,r:10,t:12,b:22};
   [...box.children].forEach((card,e)=>{
+    if(card.hidden)return;
     const v=rollSum(ec.map(c=>c[e]),win),lines=mas.map(p=>sma(v,p)),a=lines[0]||[],b=lines[1]||[];
     const cross=i=>{if(mas.length<2||i<1)return null;const a0=a[i-1],b0=b[i-1],a1=a[i],b1=b[i];if([a0,b0,a1,b1].some(x=>x==null))return null;return a0<=b0&&a1>b1?'g':a0>=b0&&a1<b1?'d':null};
     let lastC=null;for(let i=n-1;i>0&&!lastC;i--){const t=cross(i);if(t)lastC={i,t}}
@@ -288,6 +291,9 @@ $('grid').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!b)r
   LS.set('lotto-manual',manual);seed=s0;render()});
 $('minis').addEventListener('click',e=>{const c=e.target.closest('.mini');if(!c)return;$('cend').value=c.dataset.e;saveSettings();render()});
 $('minis').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.closest('.mini')?.click()}});
+$('trends').addEventListener('click',e=>{const b=e.target.closest('[data-big]');let k=null;
+  if(b)k=+b.dataset.big;else{const sv=e.target.closest('svg');if(!sv||sv._moved)return;k=+sv.closest('.tcard').dataset.e}
+  focusEnd=focusEnd===k?null:k;renderTrend();$('trends').scrollIntoView({block:'nearest'})});
 $('clearman').onclick=()=>{manual={};LS.set('lotto-manual',manual);seed=s0;render()};
 $('regen').onclick=()=>{seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;render()};
 $('copy').onclick=async()=>{const t=lastGames.map((g,i)=>String.fromCharCode(65+i)+' '+g.c.map(x=>String(x).padStart(2,'0')).join(' ')).join('\n');try{await navigator.clipboard.writeText(`${N+1}회 추천\n`+t);$('gmsg').textContent='복사했습니다.'}catch(e){$('gmsg').textContent='복사가 막혀 있습니다. 번호를 길게 눌러 복사해 주세요.'}};
