@@ -204,6 +204,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <label class="chk"><input type="checkbox" id="pon" checked>조합 안에서 짝꿍은 더 넣고 안짝꿍은 피하기</label>
 <div class="row"><label for="pn">번호마다 짝꿍·안짝꿍으로 볼 순위</label><div class="in">상·하위 <input type="number" id="pn" min="1" max="20" value="5">위</div></div>
 <div class="row"><label for="pwg">짝꿍 1쌍마다 가산점</label><div class="in"><input type="number" id="pwg" min="0" max="5" step="0.5" value="1"></div></div>
+<div class="row"><label for="pbmax">조합 하나에 안짝꿍 쌍 최대 (고정수끼리 쌍은 빼고 셈)</label><div class="in"><input type="number" id="pbmax" min="0" max="15" value="1">쌍</div></div>
 <div class="row"><label for="pwb">안짝꿍 1쌍마다 감점</label><div class="in"><input type="number" id="pwb" min="0" max="10" step="0.5" value="2"></div></div>
 <h3>출현 분포 파트별 가중치</h3>
 <p class="note" style="margin:0 0 6px">파트1은 가장 적게, 파트6은 가장 많이 나온 번호 묶음입니다(‘출현 분포’ 탭 참고). 많이 나온 파트에 더 주려면 5·6에 1~2를 넣어 보세요.</p>
@@ -216,7 +217,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <div class="row"><label for="cmax">연속번호 쌍 최대</label><div class="in"><input type="number" id="cmax" min="0" max="5" value="1"></div></div>
 <div class="row"><label for="zmin">번호대(1~10…41~45) 최소 사용 수</label><div class="in"><input type="number" id="zmin" min="1" max="5" value="3"></div></div>
 <div class="row"><label for="emax">같은 끝수 최대</label><div class="in"><input type="number" id="emax" min="1" max="6" value="2"></div></div>
-<div class="row"><label for="ov">조합끼리 겹치는 번호 최대</label><div class="in"><input type="number" id="ov" min="0" max="5" value="3"></div></div>
+<div class="row"><label for="ov">조합끼리 겹치는 번호 최대 (고정수 제외)</label><div class="in"><input type="number" id="ov" min="0" max="5" value="3"></div></div>
 <div class="row"><label for="cnt">만들 조합 수</label><div class="in"><input type="number" id="cnt" min="1" max="30" value="10"></div></div>
 <h3>남들이 많이 고르는 조합 피하기</h3>
 <label class="chk"><input type="checkbox" id="av31" checked>6개 모두 31 이하 (생일 번호)</label>
@@ -326,7 +327,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="data.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

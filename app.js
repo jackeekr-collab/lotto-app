@@ -34,7 +34,7 @@ const RULES=[
 ];
 let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
-const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','ptop','avlo','lok','pon','pn','pwg','pwb','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
+const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','ptop','avlo','lok','pon','pn','pwg','pwb','pbmax','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
 function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
 function saveSettings(){const s={};for(const id of SET_IDS){const e=$(id);if(e)s[id]=e.type==='checkbox'?e.checked:e.value}LS.set('lotto-settings',s)}
 
@@ -94,19 +94,24 @@ function generate(){
   const PC=pairCounts(draws),REL=new Int8Array(46*46);
   for(let i=1;i<=45;i++){const o2=[];for(let j=1;j<=45;j++)if(j!==i)o2.push(j);o2.sort((p,q)=>PC[i*46+q]-PC[i*46+p]||p-q);
     o2.slice(0,pn).forEach(j=>{REL[i*46+j]=1;REL[j*46+i]=1});o2.slice(-pn).forEach(j=>{if(REL[i*46+j]!==1){REL[i*46+j]=-1;REL[j*46+i]=-1}})}
-  const rel=c=>{let g=0,b=0;const gp=[],bp=[];for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const r=REL[c[i]*46+c[j]];if(r>0){g++;gp.push(c[i]+'·'+c[j])}else if(r<0){b++;bp.push(c[i]+'·'+c[j])}}return{g,b,gp,bp}};
+  const fset=new Set(fixed),pbmax=$('pon').checked?Math.max(0,Math.round(num('pbmax'))):99;
+  const rel=c=>{let g=0,b=0,bf=0;const gp=[],bp=[];for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const r=REL[c[i]*46+c[j]];if(r>0){g++;gp.push(c[i]+'·'+c[j])}else if(r<0){b++;bp.push(c[i]+'·'+c[j]);if(!(fset.has(c[i])&&fset.has(c[j])))bf++}}return{g,b,bf,gp,bp}};
   const need=6-fixed.length,cnt=Math.max(1,Math.min(30,Math.round(num('cnt')))),ov=num('ov'),mix=$('mode').value==='mix';
   const combos=[],pick=[];
   (function rec(st){
-    if(pick.length===need){const c=[...fixed,...pick].sort((a,b)=>a-b);if(ok(c,o)){let s=0;for(const x of c)s+=sc[x].s;const r=rel(c);s+=wg*r.g-wbd*r.b;combos.push({c,s,r})}return}
+    if(pick.length===need){const c=[...fixed,...pick].sort((a,b)=>a-b);if(ok(c,o)){let s=0;for(const x of c)s+=sc[x].s;const r=rel(c);if(r.bf<=pbmax){s+=wg*r.g-wbd*r.b;combos.push({c,s,r})}}return}
     for(let i=st;i<=pool.length-(need-pick.length);i++){pick.push(pool[i]);rec(i+1);pick.pop()}
   })(0);
   s0=seed;
-  for(const g of combos)g.k=mix?g.s-1.2*Math.log(-Math.log(rng()+1e-12)):g.s;
+  // 점수 상위 쪽에서만 섞어 고르고, 점수가 음수인 조합은 맨 뒤로
+  combos.sort((a,b)=>b.s-a.s);
+  const top=Math.max(cnt*15,Math.ceil(combos.length*0.2));
+  combos.forEach((g,i)=>{g.k=(mix?g.s-0.6*Math.log(-Math.log(rng()+1e-12)):g.s)-(i>=top?1000:0)-(g.s<0?2000:0)});
   combos.sort((a,b)=>b.k-a.k);
-  const out=[];
-  for(const g of combos){if(out.length>=cnt)break;if(out.every(p=>p.c.filter(x=>g.c.includes(x)).length<=ov))out.push(g)}
-  return {out,total:combos.length};
+  // 겹침은 고정수를 빼고 셈
+  const ovf=Math.min(ov,Math.max(0,need-1)),out=[];
+  for(const g of combos){if(out.length>=cnt)break;if(out.every(p=>p.c.filter(x=>!fset.has(x)&&g.c.includes(x)).length<=ovf))out.push(g)}
+  return {out,total:combos.length,neg:out.filter(g=>g.s<0).length};
 }
 function renderPick(){
   compute();
@@ -122,10 +127,10 @@ function renderPick(){
     g+=`<button type="button" class="${cls}" data-x="${x}" title="${tip}">${ball(x)}<small>${lab}</small></button>`;
   }
   $('grid').innerHTML=g;
-  const {out,total}=generate();lastGames=out;const fs=new Set(fixed);
+  const {out,total,neg}=generate();lastGames=out;const fs=new Set(fixed);
   $('games').innerHTML=out.map((gm,i)=>{const c=gm.c,odd=c.filter(x=>x&1).length,sum=c.reduce((a,b)=>a+b),cons=c.filter((x,j)=>j&&x-c[j-1]===1).length;
     return `<li><span class="gl">${String.fromCharCode(65+i)}</span><div><div class="balls">${c.map(x=>ball(x,fs.has(x)?'fix':'')).join('')}</div><div class="meta">홀짝 <b>${odd}:${6-odd}</b> · 합계 <b>${sum}</b> · 연속 <b>${cons}</b> · <span title="${gm.r.gp.join(', ')}">짝꿍 <b class="up">${gm.r.g}쌍</b></span> · <span title="${gm.r.bp.join(', ')}">안짝꿍 <b class="dn">${gm.r.b}쌍</b></span> · 점수 <b>${gm.s.toFixed(1)}</b></div></div></li>`}).join('')||`<li style="display:block"><div class="empty">조건을 모두 만족하는 조합이 없습니다. 후보 개수를 늘리거나 조건을 완화해 보세요.</div></li>`;
-  $('gmsg').textContent=out.length?`후보 ${pool.length+fixed.length}개로 만든 조합 중 조건을 통과한 ${total.toLocaleString()}개에서 골랐습니다.`+(out.length<num('cnt')&&total?' 개수가 모자라면 겹치는 번호 최대값을 올려 보세요.':''):'';
+  $('gmsg').textContent=out.length?`후보 ${pool.length+fixed.length}개로 만든 조합 중 조건을 통과한 ${total.toLocaleString()}개에서 골랐습니다.`+(out.length<num('cnt')&&total?` 조건에 맞는 조합이 ${out.length}개뿐입니다. 더 필요하면 후보 개수, 겹치는 번호 최대, 안짝꿍 최대 중 하나를 늘려 보세요.`:'')+(neg?` 그중 ${neg}개는 점수가 음수입니다.`:''):'';
 }
 
 /* ---------------- 차트 공통 ---------------- */
