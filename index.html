@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="로또 분석기">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#141414,#efefef);--mute:light-dark(#62666b,#a3a8ad);--line:light-dark(#e3e3e0,#2c2e31);--panel:light-dark(#f4f3ef,#1c1d1f);--acc:#e4002b;--up:#d64545;--dn:#2f6fd6;--m5:#e89a2c;--m20:#2a9d8f;--m60:#8a63c7;--y:#fbc400;--b:#69c8f2;--r:#ff7272;--g:#aaaaaa;--gr:#b0d840}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#141414,#efefef);--mute:light-dark(#62666b,#a3a8ad);--line:light-dark(#e3e3e0,#2c2e31);--panel:light-dark(#f4f3ef,#1c1d1f);--acc:#e4002b;--up:#d64545;--dn:#2f6fd6;--m5:#e89a2c;--m20:#2a9d8f;--m60:#8a63c7;--stk:#c2185b;--std:#0097a7;--y:#fbc400;--b:#69c8f2;--r:#ff7272;--g:#aaaaaa;--gr:#b0d840}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -95,6 +95,14 @@ textarea{width:100%;min-height:90px}
 .malist input{width:64px}
 .zbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
 .zbar .note{flex-basis:100%}
+.asofbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.asofbar label{display:flex;gap:8px;align-items:center;font-weight:700;margin-right:4px}
+.asofbar input{width:96px}
+.asofbar button{padding:0 12px}
+.nextres{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:15px}
+.nextres .ball{width:30px;height:30px;font-size:13px}
+.nextres .plus{color:var(--mute)}
+.nextres .note{flex-basis:100%}
 svg.zoomable{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
 svg.zoomable:active{cursor:grabbing}
 .tcard,.card{border:1px solid var(--line);border-radius:12px;padding:10px;position:relative}
@@ -192,6 +200,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <div class="view" id="v-trend" hidden>
 <h2>끝수 추세: 이동평균 크로스</h2>
 <p class="note" style="margin-top:0">점선은 최근 N회 누적 출현 수, 빨간선은 짧은 이평, 파란선은 긴 이평입니다. ▲ 골든크로스(짧은 이평이 긴 이평을 위로 뚫음), ▼ 데드크로스.</p>
+<div class="asofbar"><label>기준 회차 <input type="number" class="asof" id="asof-t" min="30" aria-label="기준 회차"></label><button type="button" data-as="-10">◀◀ 10회</button><button type="button" data-as="-1">◀ 1회</button><button type="button" data-as="1">1회 ▶</button><button type="button" data-as="10">10회 ▶▶</button><button type="button" data-as="latest">최신으로</button></div>
+<div class="nextres"></div>
 <div class="ctrls">
 <label>누적 회차 <input type="number" id="trwin" min="1" max="100" value="3"></label>
 <label>보는 기간 <input type="number" id="trrange" min="10" max="3000" value="110">회</label>
@@ -206,11 +216,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <div class="view" id="v-candle" hidden>
 <h2>끝수 주식차트</h2>
 <p class="note" style="margin-top:0">끝수별로 기대보다 몇 개 더(덜) 나왔는지를 누적해 주가처럼 그렸습니다. 회차마다 출현 수에서 기대값(끝수 1~5는 0.667개, 0·6~9는 0.533개)을 빼서 더합니다. 보너스번호는 뺐습니다.</p>
+<div class="asofbar"><label>기준 회차 <input type="number" class="asof" id="asof-c" min="30" aria-label="기준 회차"></label><button type="button" data-as="-10">◀◀ 10회</button><button type="button" data-as="-1">◀ 1회</button><button type="button" data-as="1">1회 ▶</button><button type="button" data-as="10">10회 ▶▶</button><button type="button" data-as="latest">최신으로</button></div>
+<div class="nextres"></div>
 <div class="ctrls">
 <label>끝수 <select id="cend"></select></label>
 <label>봉 단위 <input type="number" id="cunit" min="1" max="100" value="5">회</label>
 <label>보는 기간 <input type="number" id="crange" min="10" max="3000" value="300">회</label>
 </div>
+<div class="ctrls"><label class="chk" style="padding:0"><input type="checkbox" id="ston" checked>슬로우 스토캐스틱</label><label>기간 <input type="number" id="stn" min="2" max="100" value="5"></label><label>%K 평활 <input type="number" id="stm" min="1" max="50" value="3"></label><label>%D <input type="number" id="stt" min="1" max="50" value="3"></label></div>
 <div class="malist" data-k="candle"></div>
 <div class="zbar" data-k="candle"><button type="button" data-z="in">＋ 확대</button><button type="button" data-z="out">－ 축소</button><button type="button" data-z="reset">기간 처음대로</button><button type="button" data-z="all">전체 회차</button><span class="note">마우스 휠·두 손가락으로 확대/축소, 좌우로 끌어서 이동.</span></div>
 <div class="card">
@@ -254,7 +267,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="data.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

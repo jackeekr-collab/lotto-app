@@ -20,7 +20,7 @@ function build(){if(typeof Z!=='undefined'){Z.trend=null;Z.candle=null}
   for(const d of draws){P[d.n]=d.nums;B[d.n]=d.b;pastSet.add(d.nums.join(','))}
 }
 // per-draw count of each end digit (bonus excluded)
-function endCounts(){return draws.map(d=>{const c=Array(10).fill(0);for(const x of d.nums)c[x%10]++;return c})}
+function endCounts(D=draws){return D.map(d=>{const c=Array(10).fill(0);for(const x of d.nums)c[x%10]++;return c})}
 const sma=(arr,k)=>arr.map((_,i)=>{if(i<k-1)return null;let s=0;for(let j=i-k+1;j<=i;j++){if(arr[j]==null)return null;s+=arr[j]}return s/k});
 const rollSum=(c,w)=>c.map((_,i)=>{if(i<w-1)return null;let s=0;for(let j=i-w+1;j<=i;j++)s+=c[j];return s});
 
@@ -34,7 +34,7 @@ const RULES=[
 ];
 let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
-const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','trwin','trrange','trsize','cend','cunit','crange'];
+const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
 function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
 function saveSettings(){const s={};for(const id of SET_IDS){const e=$(id);if(e)s[id]=e.type==='checkbox'?e.checked:e.value}LS.set('lotto-settings',s)}
 
@@ -121,6 +121,21 @@ function ticks(lo,hi,n){const r=hi-lo||1,raw=r/n,p=10**Math.floor(Math.log10(raw
 const path=(pts)=>{let d='',pen=false;for(const p of pts){if(p==null||p[1]==null||isNaN(p[1])){pen=false;continue}d+=(pen?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1);pen=true}return d};
 const f2=v=>(v>=0?'+':'')+v.toFixed(2);
 
+/* ---------------- 기준 회차(과거 시점) ---------------- */
+let ASOF=null,CD=[];
+function setCD(){if(ASOF!=null&&(ASOF<30||ASOF>=draws.length))ASOF=null;CD=ASOF==null?draws:draws.slice(0,ASOF);
+  document.querySelectorAll('.asof').forEach(i=>{if(document.activeElement!==i)i.value=ASOF==null?'':ASOF;i.placeholder=draws.length+' (최신)'});
+  const nx=ASOF==null?null:draws[ASOF];
+  document.querySelectorAll('.nextres').forEach(el=>{
+    if(!nx){el.innerHTML=`<span class="note">최신 회차(${draws.length}회)까지 보고 있습니다. 기준 회차를 넣으면 그 회차까지만 보고, 다음 회 결과를 여기 보여 줍니다.</span>`;return}
+    const c=Array(10).fill(0);for(const x of nx.nums)c[x%10]++;
+    el.innerHTML=`<b>${ASOF}회 기준</b> · 다음 ${nx.n}회 결과 ${nx.nums.map(x=>ball(x)).join('')}<span class="plus">+</span>${ball(nx.b)}<span class="note">끝수별: ${c.map((v,k)=>v?`${k}끝 ${v}개`:'').filter(Boolean).join(', ')}</span>`})}
+function setAsof(v){ASOF=v;Z.trend=null;Z.candle=null;render()}
+document.querySelectorAll('.asofbar').forEach(b=>{
+  b.addEventListener('input',e=>{if(!e.target.classList.contains('asof'))return;const v=parseInt(e.target.value,10);if(e.target.value==='')setAsof(null);else if(v>=30&&v<draws.length)setAsof(v)});
+  b.addEventListener('click',e=>{const t=e.target.closest('[data-as]');if(!t)return;const cur=ASOF??draws.length,d=t.dataset.as;
+    if(d==='latest')setAsof(null);else{const v=cur+(+d);setAsof(v>=draws.length?null:Math.max(30,v))}})});
+
 /* ---------------- 이평선 목록 · 확대/축소 ---------------- */
 const PAL={trend:['#d64545','#2f6fd6','#e89a2c','#2a9d8f','#8a63c7','#c2185b','#6d4c41','#0097a7'],candle:['#e89a2c','#2a9d8f','#8a63c7','#c2185b','#6d4c41','#0097a7','#7cb342','#5d4037']};
 const MA={trend:LS.get('lotto-ma-trend',[5,9]),candle:LS.get('lotto-ma-candle',[5,20,60])};
@@ -140,16 +155,16 @@ document.querySelectorAll('.malist').forEach(box=>{const k=box.dataset.k;
 const Z={trend:null,candle:null};
 const zMin=k=>k==='candle'?Math.max(10,clampInt('cunit',1,100,5)*3):10;
 function clampInt(id,lo,hi,d){const v=parseInt($(id).value,10);return isNaN(v)?d:Math.max(lo,Math.min(hi,v))}
-function zwin(k){const n=draws.length;let z=Z[k];
+function zwin(k){const n=CD.length;let z=Z[k];
   if(!z)z=Z[k]={span:k==='trend'?clampInt('trrange',10,n,110):clampInt('crange',10,n,300),end:n-1};
   z.span=Math.max(Math.min(zMin(k),n),Math.min(n,z.span));z.end=Math.max(z.span-1,Math.min(n-1,z.end));
   const end=Math.round(z.end),span=Math.round(z.span);return{start:end-span+1,end,span}}
-function zoomAt(k,f,frac){const w=zwin(k),z=Z[k];const anchor=w.start+frac*(w.span-1);z.span=z.span*f;z.span=Math.max(Math.min(zMin(k),draws.length),Math.min(draws.length,z.span));z.end=anchor-frac*(z.span-1)+(z.span-1);sched(k)}
+function zoomAt(k,f,frac){const w=zwin(k),z=Z[k];const anchor=w.start+frac*(w.span-1);z.span=z.span*f;z.span=Math.max(Math.min(zMin(k),CD.length),Math.min(CD.length,z.span));z.end=anchor-frac*(z.span-1)+(z.span-1);sched(k)}
 function panBy(k,dfrac){const z=Z[k];zwin(k);z.end-=dfrac*z.span;sched(k)}
 const pend={};
 function sched(k){if(pend[k])return;pend[k]=requestAnimationFrame(()=>{pend[k]=0;if(view===k)(k==='trend'?renderTrend:drawCandle)()})}
 document.querySelectorAll('.zbar').forEach(b=>b.addEventListener('click',e=>{const t=e.target.closest('[data-z]');if(!t)return;const k=b.dataset.k,z=t.dataset.z;
-  if(z==='in')zoomAt(k,1/1.5,1);else if(z==='out')zoomAt(k,1.5,1);else{Z[k]=null;if(z==='all'){zwin(k);Z[k].span=draws.length}sched(k)}}));
+  if(z==='in')zoomAt(k,1/1.5,1);else if(z==='out')zoomAt(k,1.5,1);else{Z[k]=null;if(z==='all'){zwin(k);Z[k].span=CD.length}sched(k)}}));
 // geo(): {l, w, W} plot left/width and total width in svg units
 function attachZoom(svg,k,geo){
   if(svg._z)return;svg._z=1;
@@ -160,7 +175,7 @@ function attachZoom(svg,k,geo){
     if(pts.size===2){const[a,b]=[...pts.values()];const w=zwin(k);pinch={d:Math.abs(a-b)||1,w,f:frac((a+b)/2)}}});
   svg.addEventListener('pointermove',ev=>{if(!pts.has(ev.pointerId))return;pts.set(ev.pointerId,ev.clientX);if(Math.abs(ev.clientX-svg._x0)>6||pts.size>1)svg._moved=true;
     if(pts.size>=2&&pinch){const[a,b]=[...pts.values()],d=Math.abs(a-b)||1,z=Z[k];const anchor=pinch.w.start+pinch.f*(pinch.w.span-1);
-      z.span=Math.max(Math.min(zMin(k),draws.length),Math.min(draws.length,pinch.w.span*pinch.d/d));z.end=anchor+(1-pinch.f)*(z.span-1);sched(k)}
+      z.span=Math.max(Math.min(zMin(k),CD.length),Math.min(CD.length,pinch.w.span*pinch.d/d));z.end=anchor+(1-pinch.f)*(z.span-1);sched(k)}
     else{const r=svg.getBoundingClientRect(),g=geo();const dx=(ev.clientX-last)*g.W/r.width/g.w;last=ev.clientX;if(dx)panBy(k,dx)}});
   const up=ev=>{pts.delete(ev.pointerId);if(pts.size<2)pinch=null;if(pts.size)last=[...pts.values()][0]};
   svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
@@ -173,7 +188,7 @@ function renderTrend(){
   const win=clampInt('trwin',1,100,3),cols=focusEnd!=null?1:+$('trsize').value,mas=MA.trend,S=mas[0],L=mas[1];
   $('trends').style.setProperty('--cols',cols);
   $('trlegend').innerHTML=`<span><span class="sw" style="background:var(--mute)"></span>${win===1?'회차별 출현 수':win+'회 누적 출현 수'}(점선)</span>`+mas.map((p,i)=>`<span><span class="sw" style="background:${maColor('trend',i)}"></span>${p}이평</span>`).join('')+(mas.length>=2?`<span>▲ 골든크로스 · ▼ 데드크로스 (${S}·${L}이평)</span>`:'');
-  const ec=endCounts(),n=draws.length,{start,end}=zwin('trend');
+  const ec=endCounts(CD),n=CD.length,{start,end}=zwin('trend');
   const box=$('trends');
   if(box.children.length!==10)box.innerHTML=Array.from({length:10},(_,e)=>`<div class="tcard" data-e="${e}"><div class="h"><b></b><span></span><button type="button" class="big" data-big="${e}">크게 보기</button></div><svg class="zoomable"></svg></div>`).join('');
   [...box.children].forEach((c,e)=>{c.hidden=focusEnd!=null&&focusEnd!==e;c.querySelector('.big').textContent=focusEnd===e?'10개 모두 보기':'크게 보기'});
@@ -186,13 +201,13 @@ function renderTrend(){
     card.querySelector('b').textContent=`${e}끝 (${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===e).join('·')})`;
     const st=card.querySelector('span');
     if(mas.length>=2){const aN=a[n-1],bN=b[n-1];st.className=aN>bN?'g':aN<bN?'d':'';
-      st.textContent=(aN>bN?`${S}이평 > ${L}이평`:aN<bN?`${S}이평 < ${L}이평`:'두 이평 같음')+(lastC?` · 마지막 ${lastC.t==='g'?'골든':'데드'}크로스 ${draws[lastC.i].n}회`:'')}
+      st.textContent=(aN>bN?`${S}이평 > ${L}이평`:aN<bN?`${S}이평 < ${L}이평`:'두 이평 같음')+(lastC?` · 마지막 ${lastC.t==='g'?'골든':'데드'}크로스 ${CD[lastC.i].n}회`:'')}
     else{st.className='';st.textContent=''}
     const svg=card.querySelector('svg'),W=Math.max(svg.clientWidth||card.clientWidth-20,240);
     let ymax=1;for(let i=start;i<=end;i++){if(v[i]>ymax)ymax=v[i];for(const Ln of lines)if(Ln[i]>ymax)ymax=Ln[i]}
     const T=ticks(0,ymax,cols===1?5:3),X=i=>m.l+(i-start)/Math.max(1,end-start)*(W-m.l-m.r),Y=t=>H-m.b-(t/T.hi)*(H-m.t-m.b);
     let s=T.out.map(t=>`<line class="gridl" x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-4}" y="${Y(t)+4}" text-anchor="end">${t}</text>`).join('');
-    const xt=xTicks(start,end,W,m.l,m.r);xt.forEach((i,k)=>{s+=`<text x="${X(i)}" y="${H-4}" text-anchor="${k===0?'start':k===xt.length-1?'end':'middle'}">${draws[i].n}회</text>`});
+    const xt=xTicks(start,end,W,m.l,m.r);xt.forEach((i,k)=>{s+=`<text x="${X(i)}" y="${H-4}" text-anchor="${k===0?'start':k===xt.length-1?'end':'middle'}">${CD[i].n}회</text>`});
     const idx=[];for(let i=start;i<=end;i++)idx.push(i);
     s+=`<path d="${path(idx.map(i=>[X(i),v[i]==null?null:Y(v[i])]))}" fill="none" stroke="var(--mute)" stroke-width="1" stroke-dasharray="3 3"/>`;
     if(end-start<=220)s+=idx.filter(i=>v[i]!=null).map(i=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(v[i]).toFixed(1)}" r="${cols===1?2.4:1.8}" fill="var(--mute)"/>`).join('');
@@ -204,34 +219,42 @@ function renderTrend(){
     attachZoom(svg,'trend',()=>({l:m.l,w:W-m.l-m.r,W}));
     svg.onpointermove=ev=>{if(ev.buttons)return hideTip();const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width;const i=Math.max(start,Math.min(end,Math.round(start+(px-m.l)/(W-m.l-m.r)*(end-start))));
       hair.setAttribute('x1',X(i));hair.setAttribute('x2',X(i));hair.setAttribute('opacity',.4);const t=cross(i);
-      showTip(ev,`${draws[i].n}회 · ${win===1?'출현':win+'회 누적'} ${v[i]??'—'}`+mas.map((p,j)=>` · ${p}이평 ${lines[j][i]==null?'—':lines[j][i].toFixed(2)}`).join('')+(t?(t==='g'?' · 골든크로스':' · 데드크로스'):''))};
+      showTip(ev,`${CD[i].n}회 · ${win===1?'출현':win+'회 누적'} ${v[i]??'—'}`+mas.map((p,j)=>` · ${p}이평 ${lines[j][i]==null?'—':lines[j][i].toFixed(2)}`).join('')+(t?(t==='g'?' · 골든크로스':' · 데드크로스'):''))};
     svg.onpointerleave=()=>{hideTip();hair.setAttribute('opacity',0)};
   });
 }
 
 /* ---------------- 끝수 주식차트 ---------------- */
-function endSeries(ec,e){const E=6*KEND[e]/45;let cum=0;return ec.map((c,i)=>{cum+=c[e]-E;return{n:draws[i].n,c:c[e],v:cum}})}
+function endSeries(ec,e){const E=6*KEND[e]/45;let cum=0;return ec.map((c,i)=>{cum+=c[e]-E;return{n:CD[i].n,c:c[e],v:cum}})}
 function drawCandle(){
   const e=+$('cend').value,unit=clampInt('cunit',1,100,5),E=6*KEND[e]/45;
-  const ec=endCounts(),all=endSeries(ec,e),{start,end}=zwin('candle');
+  const ec=endCounts(CD),all=endSeries(ec,e),{start,end}=zwin('candle');
   const ma=k=>all.map((p,i)=>{if(i<k-1)return null;let s=0;for(let j=i-k+1;j<=i;j++)s+=all[j].v;return s/k});
   const lines=MA.candle.map((p,i)=>[ma(p),maColor('candle',i),p]);
-  $('clegend').innerHTML=`<span><span class="sw" style="background:var(--up)"></span>양봉(기대보다 많이)</span><span><span class="sw" style="background:var(--dn)"></span>음봉(덜)</span>`+lines.map(L=>`<span><span class="sw" style="background:${L[1]}"></span>${L[2]}회 이평</span>`).join('')+`<span><span class="sw" style="background:var(--mute)"></span>거래량 기대선</span>`;
-  const first=start+((end-start+1)%unit),cs=[];
-  for(let i=first;i+unit-1<=end;i+=unit){const open=i===0?0:all[i-1].v,seg=all.slice(i,i+unit),vals=[open,...seg.map(p=>p.v)];
-    cs.push({from:seg[0].n,to:seg[seg.length-1].n,o:open,c:seg[seg.length-1].v,h:Math.max(...vals),l:Math.min(...vals),vol:seg.reduce((a,p)=>a+p.c,0),idx:i+unit-1})}
-  const svg=$('cchart').querySelector('svg'),W=Math.max($('cchart').clientWidth,280),H=Math.max(380,Math.min(560,Math.round(W*0.5))),m={l:40,r:10,t:8,b:22},volH=Math.round(H*0.22),gap=14,priceB=H-m.b-volH-gap;
+  $('clegend').innerHTML=`<span><span class="sw" style="background:var(--up)"></span>양봉(기대보다 많이)</span><span><span class="sw" style="background:var(--dn)"></span>음봉(덜)</span>`+lines.map(L=>`<span><span class="sw" style="background:${L[1]}"></span>${L[2]}회 이평</span>`).join('')+`<span><span class="sw" style="background:var(--mute)"></span>거래량 기대선</span>`+($('ston').checked?`<span><span class="sw" style="background:var(--stk)"></span>%K</span><span><span class="sw" style="background:var(--std)"></span>%D(점선)</span>`:'');
+  const first0=(end+1)%unit,allc=[];
+  for(let i=first0;i+unit-1<=end;i+=unit){const open=i===0?0:all[i-1].v,seg=all.slice(i,i+unit),vals=[open,...seg.map(p=>p.v)];
+    allc.push({from:seg[0].n,to:seg[seg.length-1].n,o:open,c:seg[seg.length-1].v,h:Math.max(...vals),l:Math.min(...vals),vol:seg.reduce((a,p)=>a+p.c,0),idx:i+unit-1,i0:i})}
+  // 슬로우 스토캐스틱: fast %K(n) → slow %K = SMA(m) → slow %D = SMA(t)
+  const stOn=$('ston').checked,sn=clampInt('stn',2,100,5),sm=clampInt('stm',1,50,3),stt=clampInt('stt',1,50,3);
+  const fk=allc.map((c,j)=>{if(j<sn-1)return null;let hh=-1e9,ll=1e9;for(let q=j-sn+1;q<=j;q++){hh=Math.max(hh,allc[q].h);ll=Math.min(ll,allc[q].l)}return hh-ll>1e-9?(c.c-ll)/(hh-ll)*100:50});
+  const sK=sma(fk,sm),sD=sma(sK,stt);allc.forEach((c,j)=>{c.k=sK[j];c.d=sD[j]});
+  const cs=allc.filter(c=>c.i0>=start);
+  const svg=$('cchart').querySelector('svg'),W=Math.max($('cchart').clientWidth,280),H0=Math.max(380,Math.min(560,Math.round(W*0.5))),stH=stOn?Math.round(H0*0.24):0,H=H0+(stOn?stH+28:0),m={l:40,r:10,t:8,b:22},volH=Math.round(H0*0.22),gap=14,stB=H-m.b,stT=stB-stH,volB=stOn?stT-28:H-m.b,priceB=volB-volH-gap;
   attachZoom(svg,'candle',()=>({l:m.l,w:W-m.l-m.r,W}));
   if(!cs.length){svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.setAttribute('height',60);svg.innerHTML=`<text x="${W/2}" y="30" text-anchor="middle">보는 기간을 봉 단위보다 길게 해 주세요.</text>`;return}
   let lo=Math.min(...cs.map(c=>c.l)),hi=Math.max(...cs.map(c=>c.h));
   for(const L of lines)for(const c of cs){const v=L[0][c.idx];if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}}
   const T=ticks(lo,hi,5),Y=v=>priceB-(v-T.lo)/(T.hi-T.lo||1)*(priceB-m.t);
-  const vmax=Math.max(...cs.map(c=>c.vol),E*unit)*1.1,YV=v=>H-m.b-v/vmax*volH;
+  const vmax=Math.max(...cs.map(c=>c.vol),E*unit)*1.1,YV=v=>volB-v/vmax*volH,YS=v=>stB-v/100*stH;
   const step=(W-m.l-m.r)/cs.length,bw=Math.max(1,step*0.75),X=i=>m.l+i*step+(step-bw)/2,CX=i=>X(i)+bw/2;
   let s=T.out.map(t=>`<line class="gridl" x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-4}" y="${Y(t)+4}" text-anchor="end">${+t.toFixed(2)}</text>`).join('');
   const VT=ticks(0,vmax,2);s+=VT.out.filter(t=>t<=vmax).map(t=>`<line class="gridl" x1="${m.l}" x2="${W-m.r}" y1="${YV(t)}" y2="${YV(t)}"/><text x="${m.l-4}" y="${YV(t)+4}" text-anchor="end">${t}</text>`).join('');
   if(T.lo<0&&T.hi>0)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mute)"/>`;
   const every=Math.ceil(cs.length/Math.max(1,Math.floor((W-m.l)/56)));
+  if(stOn){s+=[0,20,50,80,100].map(t=>`<line class="gridl" x1="${m.l}" x2="${W-m.r}" y1="${YS(t)}" y2="${YS(t)}" ${t===20||t===80?'stroke-dasharray="4 3"':''}/><text x="${m.l-4}" y="${YS(t)+4}" text-anchor="end">${t}</text>`).join('');
+    s+=`<text x="${m.l+4}" y="${stT-8}" style="font-size:12px">슬로우 스토캐스틱 ${sn}-${sm}-${stt}</text>`;
+    s+=`<path d="${path(cs.map((c,i)=>[CX(i),c.k==null?null:YS(c.k)]))}" fill="none" stroke="var(--stk)" stroke-width="1.6"/><path d="${path(cs.map((c,i)=>[CX(i),c.d==null?null:YS(c.d)]))}" fill="none" stroke="var(--std)" stroke-width="1.6" stroke-dasharray="5 3"/>`}
   cs.forEach((c,i)=>{if((cs.length-1-i)%every===0)s+=`<text x="${CX(i)}" y="${H-6}" text-anchor="middle">${c.to}회</text>`;
     const k=c.c>=c.o?'var(--up)':'var(--dn)';
     s+=`<line x1="${CX(i)}" x2="${CX(i)}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${k}"/><rect x="${X(i)}" width="${bw}" y="${Y(Math.max(c.o,c.c))}" height="${Math.max(1,Math.abs(Y(c.o)-Y(c.c)))}" fill="${k}"/>`;
@@ -240,12 +263,12 @@ function drawCandle(){
   s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${YV(E*unit)}" y2="${YV(E*unit)}" stroke="var(--mute)" stroke-dasharray="4 3" stroke-width="1.5"/>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML=s;
   svg.onpointermove=ev=>{if(ev.buttons)return hideTip();const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(cs.length-1,Math.floor((px-m.l)/step))),c=cs[i];
-    showTip(ev,`${c.from===c.to?c.to+'회':c.from+'~'+c.to+'회'} · 시가 ${f2(c.o)} 종가 ${f2(c.c)} 고가 ${f2(c.h)} 저가 ${f2(c.l)} · 출현 ${c.vol}개 (기대 ${(E*unit).toFixed(2)})`+lines.map(L=>L[0][c.idx]==null?'':` · ${L[2]}이평 ${f2(L[0][c.idx])}`).join(''))};
+    showTip(ev,`${c.from===c.to?c.to+'회':c.from+'~'+c.to+'회'} · 시가 ${f2(c.o)} 종가 ${f2(c.c)} 고가 ${f2(c.h)} 저가 ${f2(c.l)} · 출현 ${c.vol}개 (기대 ${(E*unit).toFixed(2)})`+lines.map(L=>L[0][c.idx]==null?'':` · ${L[2]}이평 ${f2(L[0][c.idx])}`).join('')+(stOn&&c.k!=null?` · %K ${c.k.toFixed(0)}`+(c.d!=null?` %D ${c.d.toFixed(0)}`:''):''))};
   svg.onpointerleave=hideTip;
 }
 function renderCandle(){
   const e=+$('cend').value;drawCandle();
-  const ec=endCounts();
+  const ec=endCounts(CD);
   // minis
   const ser=Array.from({length:10},(_,k)=>endSeries(ec,k));
   const mlo=Math.min(...ser.flat().map(p=>p.v)),mhi=Math.max(...ser.flat().map(p=>p.v));
@@ -258,7 +281,7 @@ function renderCandle(){
     sv.setAttribute('viewBox',`0 0 ${w} 44`);sv.setAttribute('height',44);
     sv.innerHTML=`<line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><path d="${d}" fill="none" stroke="${sr[sr.length-1].v>=0?'var(--up)':'var(--dn)'}" stroke-width="1.5"/>`});
   // table
-  const n=draws.length;
+  const n=CD.length;
   $('etable').innerHTML=Array.from({length:10},(_,k)=>{const Ek=6*KEND[k]/45,tot=ec.reduce((a,c)=>a+c[k],0),r20=ec.slice(-20).reduce((a,c)=>a+c[k],0);
     let gap=0;for(let i=n-1;i>=0&&!ec[i][k];i--)gap++;const exs=tot-Ek*n;
     return `<tr><td>${k}끝</td><td>${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===k).join('·')}</td><td>${tot}</td><td>${(Ek*n).toFixed(1)}</td><td class="${exs>=0?'pos':'neg'}">${f2(exs)}</td><td>${r20}</td><td>${(Ek*20).toFixed(1)}</td><td>${gap}</td></tr>`}).join('');
@@ -277,6 +300,7 @@ function render(){
   $('status').textContent=`${N}회까지 당첨번호 반영 · ${N+1}회 분석`+(N>baseLast?` (직접 추가 ${N-baseLast}회 포함)`:'');
   for(const v of VIEWS)$('v-'+v).hidden=v!==view;
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(view==='trend'||view==='candle')setCD();
   if(view==='pick')renderPick();else if(view==='trend')renderTrend();else if(view==='candle')renderCandle();else renderData();
 }
 function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'pick';render()}
