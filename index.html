@@ -44,7 +44,7 @@ ol.games li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align
 .gl{font-weight:800;color:var(--acc);font-size:18px}
 .balls{display:flex;flex-wrap:wrap;gap:6px}
 .meta{font-size:13px;color:var(--mute);margin-top:6px}
-.meta b{color:var(--ink);font-weight:600}
+.meta b{color:var(--ink);font-weight:600}.meta b.up{color:var(--up)}.meta b.dn{color:var(--dn)}
 .fix{outline:3px solid var(--ink);outline-offset:1px}
 .empty{padding:20px;background:var(--panel);border-radius:12px}
 .grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
@@ -200,6 +200,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <div class="row"><label for="wb">가중치: 100회 구간 평균보다 덜 나온 번호</label><div class="in"><input type="number" id="wb" min="-3" max="3" step="0.5" value="1"></div></div>
 <div class="row"><label for="wc">가중치: 오래 안 나온 번호</label><div class="in"><input type="number" id="wc" min="-3" max="3" step="0.5" value="0"></div></div>
 <div class="row"><label for="we">가중치: 끝수 5이평이 9이평 위인 번호</label><div class="in"><input type="number" id="we" min="-3" max="3" step="0.5" value="0"></div></div>
+<h3>짝꿍·안짝꿍 반영</h3>
+<label class="chk"><input type="checkbox" id="pon" checked>조합 안에서 짝꿍은 더 넣고 안짝꿍은 피하기</label>
+<div class="row"><label for="pn">번호마다 짝꿍·안짝꿍으로 볼 순위</label><div class="in">상·하위 <input type="number" id="pn" min="1" max="20" value="5">위</div></div>
+<div class="row"><label for="pwg">짝꿍 1쌍마다 가산점</label><div class="in"><input type="number" id="pwg" min="0" max="5" step="0.5" value="1"></div></div>
+<div class="row"><label for="pwb">안짝꿍 1쌍마다 감점</label><div class="in"><input type="number" id="pwb" min="0" max="10" step="0.5" value="2"></div></div>
 <h3>출현 분포 파트별 가중치</h3>
 <p class="note" style="margin:0 0 6px">파트1은 가장 적게, 파트6은 가장 많이 나온 번호 묶음입니다(‘출현 분포’ 탭 참고). 많이 나온 파트에 더 주려면 5·6에 1~2를 넣어 보세요.</p>
 <div class="wps"><label>1 <input type="number" id="wp1" min="-5" max="5" step="0.5" value="0"></label><label>2 <input type="number" id="wp2" min="-5" max="5" step="0.5" value="0"></label><label>3 <input type="number" id="wp3" min="-5" max="5" step="0.5" value="0"></label><label>4 <input type="number" id="wp4" min="-5" max="5" step="0.5" value="0"></label><label>5 <input type="number" id="wp5" min="-5" max="5" step="0.5" value="0"></label><label>6 <input type="number" id="wp6" min="-5" max="5" step="0.5" value="0"></label></div>
@@ -321,7 +326,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="data.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
