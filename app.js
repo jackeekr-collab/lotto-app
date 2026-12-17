@@ -419,7 +419,7 @@ function renderPair(){
     rows+=`<tr data-r="${x}" class="${x===pairSel?'sel':''}"><td data-v="${x}">${ball(x)}</td>${grp(hi2,'gup')}${grp(lo2,'gdn')}</tr>`}
   $('pall').innerHTML=rows;applySort($('pall').closest('table'));
 }
-$('pall').addEventListener('click',e=>{const tr=e.target.closest('tr[data-r]');if(!tr)return;const b=e.target.closest('.pcell');pairSel=b?+b.querySelector('.ball').textContent:+tr.dataset.r;LS.set('lotto-pairsel',pairSel);renderPair();$('phead').scrollIntoView({block:'center'})});
+$('pall').addEventListener('click',e=>{const tr=e.target.closest('tr[data-r]');if(!tr)return;const b=e.target.closest('.pcell');pairSel=b?+b.querySelector('.ball').textContent:+tr.dataset.r;LS.set('lotto-pairsel',pairSel);renderPair()});
 $('ppick').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pairSel=+b.dataset.p;LS.set('lotto-pairsel',pairSel);renderPair()});
 
 /* ---------------- 표 열 제목 눌러 정렬 ---------------- */
