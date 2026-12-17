@@ -82,6 +82,7 @@ textarea{width:100%;min-height:90px}
 .recent .plus{color:var(--mute);padding:0 2px}
 .msg{font-size:14px;margin-top:8px;min-height:1.4em}
 .msg.err{color:var(--acc)}
+.diag:empty{display:none}.diag{font-size:13.5px;margin-top:10px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px}.diag p{margin:6px 0}.dtab{border-collapse:collapse;margin:6px 0;font-size:13px}.dtab th,.dtab td{padding:3px 8px;border-bottom:1px solid var(--line,#ddd);text-align:right}.dtab th:first-child,.dtab td:first-child{text-align:left}
 .note{font-size:13px;color:var(--mute)}
 .ctrls{display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:6px}
 .ctrls label{display:flex;gap:8px;align-items:center;font-size:15px}
@@ -256,7 +257,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <div class="row"><label for="zmin">번호대(1~10…41~45) 최소 사용 수</label><div class="in"><input type="number" id="zmin" min="1" max="5" value="3"></div></div>
 <div class="row"><label for="emax">같은 끝수 최대</label><div class="in"><input type="number" id="emax" min="1" max="6" value="2"></div></div>
 <div class="row"><label for="ov">조합끼리 겹치는 번호 최대 (고정수 제외)</label><div class="in"><input type="number" id="ov" min="0" max="5" value="3"></div></div>
-<div class="row"><label for="scmin">조합 최소 점수 (비우면 제한 없음)</label><div class="in"><input type="number" id="scmin" step="0.5" value="6"></div></div>
+<div class="row"><label for="scmin">조합 최소 점수 (비우면 제한 없음)</label><div class="in"><input type="number" id="scmin" step="0.5" value="" placeholder="제한 없음"></div></div>
 <div class="row"><label for="cnt">만들 조합 수</label><div class="in"><input type="number" id="cnt" min="1" max="30" value="10"></div></div>
 <h3>남들이 많이 고르는 조합 피하기</h3>
 <label class="chk"><input type="checkbox" id="av31" checked>6개 모두 31 이하 (생일 번호)</label>
@@ -277,6 +278,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 </div>
 <ol class="games" id="games"></ol>
 <p class="msg" id="gmsg"></p>
+<div class="diag" id="gdiag"></div>
 </section></div>
 </div>
 
@@ -388,7 +390,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=19"></script>
-<script src="app.js?v=19"></script>
+<script src="data.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

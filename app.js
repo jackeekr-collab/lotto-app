@@ -72,16 +72,21 @@ function compute(){
   state={n,ex,sc,fixed:fx,mex,rank,pool:cands.slice(0,Math.max(0,K-fx.length))};
 }
 function ok(c,o){
-  let odd=0,sum=0,cons=0;const z=new Set(),ends={};
+  // 걸린 조건을 비트로 모두 표시 (0이면 통과)
+  let odd=0,sum=0,cons=0,m=0;const z=new Set(),ends={};
   for(let i=0;i<6;i++){const x=c[i];odd+=x&1;sum+=x;z.add(Math.min(4,Math.floor((x-1)/10)));ends[x%10]=(ends[x%10]||0)+1;if(i&&x-c[i-1]===1)cons++}
-  if(odd<o.omin||odd>o.omax||sum<o.smin||sum>o.smax||cons>o.cmax||z.size<o.zmin)return false;
-  for(const k in ends)if(ends[k]>o.emax)return false;
-  if(o.av31&&c[5]<=31)return false;
-  if(o.avap){const d=c[1]-c[0];let ap=true;for(let i=2;i<6;i++)if(c[i]-c[i-1]!==d){ap=false;break}if(ap)return false}
-  if(o.avlo){for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(o.pc[c[i]*46+c[j]]<=o.lok)return false}
-  if(o.avpast){const ks=subsets(c,o.pastk);for(const s of ks)if(o.pset.has(s))return false}
-  return true;
+  if(odd<o.omin||odd>o.omax)m|=1;
+  if(sum<o.smin||sum>o.smax)m|=2;
+  if(cons>o.cmax)m|=4;
+  if(z.size<o.zmin)m|=8;
+  for(const k in ends)if(ends[k]>o.emax){m|=16;break}
+  if(o.av31&&c[5]<=31)m|=32;
+  if(o.avap){const d=c[1]-c[0];let ap=true;for(let i=2;i<6;i++)if(c[i]-c[i-1]!==d){ap=false;break}if(ap)m|=64}
+  if(o.avlo){let f=false;for(let i=0;i<6&&!f;i++)for(let j=i+1;j<6;j++)if(o.pc[c[i]*46+c[j]]<=o.lok){f=true;break}if(f)m|=128}
+  if(o.avpast){const ks=subsets(c,o.pastk);for(const s of ks)if(o.pset.has(s)){m|=256;break}}
+  return m;
 }
+const DIAG=[['홀짝 개수','cond','omin'],['번호 합계','cond','smin'],['연속 번호','cond','cmax'],['번호대 수','cond','zmin'],['같은 끝수','cond','emax'],['생일 번호(31 이하만)','cond','av31'],['등차수열','cond','avap'],['안짝꿍 쌍 빼기','mate','avlo'],['역대 1등과 겹침','cond','avpast'],['안짝꿍 최대 쌍 수','mate','pbmax'],['조합 최소 점수','cond','scmin']];
 // 번호 묶음을 비트 합으로 표현 (2^45 < 2^53)
 const BIT=[];for(let x=0;x<=45;x++)BIT[x]=2**x;
 function subsets(c,k){const out=[];(function r(st,acc,d){if(d===k){out.push(acc);return}for(let i=st;i<=c.length-(k-d);i++)r(i+1,acc+BIT[c[i]],d+1)})(0,0,0);return out}
@@ -100,10 +105,13 @@ function generate(){
   const fset=new Set(fixed),pbmax=$('pon').checked?Math.max(0,Math.round(num('pbmax'))):99;
   const rel=c=>{let g=0,b=0,bf=0;const gp=[],bp=[];for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const r=REL[c[i]*46+c[j]];if(r>0){g++;gp.push(c[i]+'·'+c[j])}else if(r<0){b++;bp.push(c[i]+'·'+c[j]);if(!(fset.has(c[i])&&fset.has(c[j])))bf++}}return{g,b,bf,gp,bp}};
   const need=6-fixed.length,cnt=Math.max(1,Math.min(30,Math.round(num('cnt')))),ov=num('ov'),mix=$('mode').value==='mix';
-  const scv=$('scmin').value.trim(),scmin=scv===''?null:parseFloat(scv);let below=0;
+  const scv=$('scmin').value.trim(),scmin=scv===''||isNaN(parseFloat(scv))?null:parseFloat(scv);let below=0;const dg={tot:0,fail:Array(11).fill(0),only:Array(11).fill(0),best:-Infinity,need,pool:pool.length};
   const combos=[],pick=[];
   (function rec(st){
-    if(pick.length===need){const c=[...fixed,...pick].sort((a,b)=>a-b);if(ok(c,o)){let s=0;for(const x of c)s+=sc[x].s;const r=rel(c);if(r.bf<=pbmax){s+=wg*r.g-wbd*r.b;if(scmin==null||s>=scmin)combos.push({c,s,r});else below++}}return}
+    if(pick.length===need){const c=[...fixed,...pick].sort((a,b)=>a-b);let m=ok(c,o),s=0;for(const x of c)s+=sc[x].s;const r=rel(c);if(r.bf>pbmax)m|=512;s+=wg*r.g-wbd*r.b;if(scmin!=null&&s<scmin)m|=1024;
+      dg.tot++;if(!(m&~1024)&&s>dg.best)dg.best=s;
+      if(!m)combos.push({c,s,r});else{if(m===1024)below++;for(let b=0;b<11;b++)if(m>>b&1){dg.fail[b]++;if(m===1<<b)dg.only[b]++}}
+      return}
     for(let i=st;i<=pool.length-(need-pick.length);i++){pick.push(pool[i]);rec(i+1);pick.pop()}
   })(0);
   s0=seed;
@@ -115,7 +123,22 @@ function generate(){
   // 겹침은 고정수를 빼고 셈
   const ovf=Math.min(ov,Math.max(0,need-1)),out=[];
   for(const g of combos){if(out.length>=cnt)break;if(out.every(p=>p.c.filter(x=>!fset.has(x)&&g.c.includes(x)).length<=ovf))out.push(g)}
-  return {out,total:combos.length,neg:out.filter(g=>g.s<0).length,below,scmin};
+  dg.pass=combos.length;
+  return {out,total:combos.length,neg:out.filter(g=>g.s<0).length,below,scmin,dg};
+}
+function diagHtml(dg,got){
+  const want=Math.max(1,Math.min(30,Math.round(num('cnt'))));
+  if(dg.pool<dg.need)return `<b>왜 ${got}개뿐인가요?</b><p>후보 번호가 ${dg.pool}개라 6개 조합을 만들 수 없습니다. 3단계에서 후보 개수를 늘리거나 2단계 제외수를 줄여 보세요.</p>`;
+  const rows=DIAG.map((d,b)=>({d,b,f:dg.fail[b],o:dg.only[b]})).filter(x=>x.o>0).sort((a,b)=>b.o-a.o||b.f-a.f);
+  const lnk=d=>`<a href="#${d[1]}">${d[1]==='mate'?'4단계':'5단계'} ${d[0]}</a>`;
+  let h=`<b>${got?`왜 ${got}개뿐인가요?`:'왜 하나도 없나요?'}</b><p>후보로 만들 수 있는 조합 ${dg.tot.toLocaleString()}개 중 조건을 모두 통과한 조합은 ${dg.pass.toLocaleString()}개입니다.</p>`;
+  if(rows.length)h+=`<table class="dtab"><tr><th>조건</th><th>이것만 풀면 살아나는 조합</th><th>이 조건에 걸린 전체</th></tr>`+rows.map(x=>`<tr><td>${lnk(x.d)}</td><td>${x.o.toLocaleString()}</td><td>${x.f.toLocaleString()}</td></tr>`).join('')+`</table>`;
+  const tips=[];
+  if(dg.best>-Infinity&&dg.fail[10])tips.push(`최소 점수를 빼면 다른 조건을 통과한 조합 중 가장 높은 점수는 <b>${dg.best.toFixed(1)}점</b>입니다. 점수는 설정(가중치, 고정수, 짝꿍 가감점)에 따라 크게 달라지니 최소 점수는 이보다 낮게 두거나 비워 두세요.`);
+  const top=rows[0];if(top&&top.b!==10&&top.o>0)tips.push(`가장 많이 걸러 낸 조건은 ${lnk(top.d)}입니다. 이 조건을 조금 풀면 ${top.o.toLocaleString()}개가 더 살아납니다.`);
+  if(dg.pass>got)tips.push(`조건을 통과한 조합은 ${dg.pass.toLocaleString()}개인데 서로 번호가 많이 겹쳐 ${got}개만 골랐습니다. 5단계의 <a href="#cond">겹치는 번호 최대</a>를 늘리면 더 나옵니다.`);
+  if(dg.pass===0&&!tips.length)tips.push('3단계에서 후보 개수를 늘려 보세요.');
+  return h+tips.map(t=>`<p>${t}</p>`).join('');
 }
 function renderPick(){
   compute();
@@ -136,10 +159,11 @@ function renderPick(){
     g+=`<button type="button" class="${cls}" data-x="${x}" title="${tip}">${ball(x)}<small>${lab}</small></button>`;
   }
   $('grid').innerHTML=g;
-  const {out,total,neg,below,scmin}=generate();lastGames=out;const fs=new Set(fixed);
+  const {out,total,neg,below,scmin,dg}=generate();lastGames=out;const fs=new Set(fixed);
   $('games').innerHTML=out.map((gm,i)=>{const c=gm.c,odd=c.filter(x=>x&1).length,sum=c.reduce((a,b)=>a+b),cons=c.filter((x,j)=>j&&x-c[j-1]===1).length;
     return `<li><span class="gl">${String.fromCharCode(65+i)}</span><div><div class="balls">${c.map(x=>ball(x,fs.has(x)?'fix':'')).join('')}</div><div class="meta">홀짝 <b>${odd}:${6-odd}</b> · 합계 <b>${sum}</b> · 연속 <b>${cons}</b> · <span title="${gm.r.gp.join(', ')}">짝꿍 <b class="up">${gm.r.g}쌍</b></span> · <span title="${gm.r.bp.join(', ')}">안짝꿍 <b class="dn">${gm.r.b}쌍</b></span> · 점수 <b>${gm.s.toFixed(1)}</b></div></div></li>`}).join('')||`<li style="display:block"><div class="empty">조건을 모두 만족하는 조합이 없습니다. 후보 개수를 늘리거나 조건을 완화해 보세요.</div></li>`;
-  $('gmsg').textContent=(scmin!=null?`점수 ${scmin} 이상 조합 ${total.toLocaleString()}개(미달 ${below.toLocaleString()}개 제외). `:'')+(out.length?`후보 ${pool.length+fixed.length}개로 만든 조합 중 조건을 통과한 ${total.toLocaleString()}개에서 골랐습니다.`+(out.length<num('cnt')&&total?` 조건에 맞는 조합이 ${out.length}개뿐입니다. 더 필요하면 후보 개수, 겹치는 번호 최대, 안짝꿍 최대 중 하나를 늘려 보세요.`:'')+(neg?` 그중 ${neg}개는 점수가 음수입니다.`:''):(scmin!=null&&below?'최소 점수를 낮추거나 후보 개수를 늘려 보세요.':''));
+  $('gmsg').textContent=(scmin!=null?`최소 점수 ${scmin} 적용. `:'')+(out.length?`후보 ${pool.length+fixed.length}개로 만든 조합 중 조건을 모두 통과한 ${total.toLocaleString()}개에서 골랐습니다.`+(neg?` 그중 ${neg}개는 점수가 음수입니다.`:''):'조건을 모두 통과한 조합이 없습니다.');
+  $('gdiag').innerHTML=out.length<num('cnt')?diagHtml(dg,out.length):'';
 }
 
 /* ---------------- 차트 공통 ---------------- */
