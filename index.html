@@ -103,6 +103,13 @@ textarea{width:100%;min-height:90px}
 .nextres .ball{width:30px;height:30px;font-size:13px}
 .nextres .plus{color:var(--mute)}
 .nextres .note{flex-basis:100%}
+.wps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wps label{display:flex;gap:6px;align-items:center;font-size:14px}.wps input{width:100%}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:12px}
+.pcard{border:1px solid var(--line);border-left:6px solid var(--pc);border-radius:12px;padding:10px}
+.pcard .h{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:15px}.pcard .h span{color:var(--mute);font-size:13px}
+.pb{display:inline-flex;flex-direction:column;align-items:center;gap:1px}.pb small{font-size:12px;color:var(--mute)}
+.pb .ball{width:32px;height:32px;font-size:13px}.pb.hit .ball{outline:3px solid var(--ink);outline-offset:1px}
 svg.zoomable{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
 svg.zoomable:active{cursor:grabbing}
 .tcard,.card{border:1px solid var(--line);border-radius:12px;padding:10px;position:relative}
@@ -140,6 +147,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <a href="#pick" data-v="pick">추천번호</a>
 <a href="#trend" data-v="trend">끝수 이평 크로스</a>
 <a href="#candle" data-v="candle">끝수 주식차트</a>
+<a href="#dist" data-v="dist">출현 분포</a>
 <a href="#data" data-v="data">데이터</a>
 </nav>
 </header>
@@ -178,6 +186,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <div class="row"><label for="wb">가중치: 100회 구간 평균보다 덜 나온 번호</label><div class="in"><input type="number" id="wb" min="-3" max="3" step="0.5" value="1"></div></div>
 <div class="row"><label for="wc">가중치: 오래 안 나온 번호</label><div class="in"><input type="number" id="wc" min="-3" max="3" step="0.5" value="0"></div></div>
 <div class="row"><label for="we">가중치: 끝수 5이평이 9이평 위인 번호</label><div class="in"><input type="number" id="we" min="-3" max="3" step="0.5" value="0"></div></div>
+<h3>출현 분포 파트별 가중치</h3>
+<p class="note" style="margin:0 0 6px">파트1은 가장 적게, 파트6은 가장 많이 나온 번호 묶음입니다(‘출현 분포’ 탭 참고). 많이 나온 파트에 더 주려면 5·6에 1~2를 넣어 보세요.</p>
+<div class="wps"><label>1 <input type="number" id="wp1" min="-5" max="5" step="0.5" value="0"></label><label>2 <input type="number" id="wp2" min="-5" max="5" step="0.5" value="0"></label><label>3 <input type="number" id="wp3" min="-5" max="5" step="0.5" value="0"></label><label>4 <input type="number" id="wp4" min="-5" max="5" step="0.5" value="0"></label><label>5 <input type="number" id="wp5" min="-5" max="5" step="0.5" value="0"></label><label>6 <input type="number" id="wp6" min="-5" max="5" step="0.5" value="0"></label></div>
 </section>
 <section class="panel">
 <h2>3. 조합 조건</h2>
@@ -236,6 +247,17 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 <div class="scroll"><table><thead><tr><th>끝수</th><th>번호</th><th>누적 출현</th><th>누적 기대</th><th>초과</th><th>최근 20회</th><th>20회 기대</th><th>미출 회수</th></tr></thead><tbody id="etable"></tbody></table></div>
 </div>
 
+<div class="view" id="v-dist" hidden>
+<h2>번호별 출현 분포 (보너스 제외)</h2>
+<p class="note" style="margin-top:0">1~45번이 기준 회차까지 몇 번 나왔는지를 정규분포 기준으로 6개 파트로 나눕니다. 막대 색은 파트, 검은 곡선은 같은 평균·표준편차의 정규분포입니다.</p>
+<div class="asofbar"><label>기준 회차 <input type="number" class="asof" id="asof-d" min="30" aria-label="기준 회차"></label><button type="button" data-as="-10">◀◀ 10회</button><button type="button" data-as="-1">◀ 1회</button><button type="button" data-as="1">1회 ▶</button><button type="button" data-as="10">10회 ▶▶</button><button type="button" data-as="latest">최신으로</button></div>
+<div class="nextres"></div>
+<div class="ctrls"><label>나누는 방법 <select id="dmode"><option value="z" selected>정규분포 구간 (-2σ, -1σ, 평균, +1σ, +2σ)</option><option value="q">같은 개수씩 (6분위)</option></select></label></div>
+<p id="dsum" style="font-weight:700;margin:4px 0 8px"></p>
+<div class="card"><svg id="dchart"></svg></div>
+<div class="parts" id="dparts"></div>
+</div>
+
 <div class="view two" id="v-data" hidden>
 <section class="panel">
 <h2>최근 당첨번호</h2>
@@ -267,7 +289,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13p
 
 <footer>분석은 재미를 위한 것이며, 매 회차 모든 조합의 당첨 확률은 같습니다. 직접 추가한 회차와 설정은 이 기기의 브라우저에만 저장됩니다.</footer>
 <div class="tip" id="tip" hidden></div>
-<script src="data.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="data.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

@@ -34,7 +34,7 @@ const RULES=[
 ];
 let ruleOn=LS.get('lotto-rules',{bonus6:1,imje:1,carry:1,end:1,f41:1});
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?0:v};
-const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
+const SET_IDS=['k','win','wh','wb','wc','we','omin','omax','smin','smax','cmax','zmin','emax','ov','cnt','mode','av31','avap','avpast','pastk','dmode','wp1','wp2','wp3','wp4','wp5','wp6','trwin','trrange','trsize','cend','cunit','crange','ston','stn','stm','stt'];
 function loadSettings(){const s=LS.get('lotto-settings',{});for(const id of SET_IDS)if(id in s&&$(id)){const e=$(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id]}}
 function saveSettings(){const s={};for(const id of SET_IDS){const e=$(id);if(e)s[id]=e.type==='checkbox'?e.checked:e.value}LS.set('lotto-settings',s)}
 
@@ -49,7 +49,8 @@ function scores(n){
   const raw=[];for(let x=1;x<=45;x++)raw[x]={all:all[x],rec:rec[x],gap:n-last[x],def:all[x]/(n-1)*inblk-cur[x],up:up[x%10]};
   const z=key=>{const v=[];for(let x=1;x<=45;x++)v.push(raw[x][key]);const mu=v.reduce((a,b)=>a+b)/45;const sd=Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/45)||1;return v.map(t=>(t-mu)/sd)};
   const zh=z('rec'),zb=z('def'),zc=z('gap'),ze=z('up'),wh=num('wh'),wb=num('wb'),wc=num('wc'),we=num('we');
-  for(let x=1;x<=45;x++)raw[x].s=wh*zh[x-1]+wb*zb[x-1]+wc*zc[x-1]+we*ze[x-1];
+  const pt=partsOf(all,$('dmode').value).part,wp=[1,2,3,4,5,6].map(i=>num('wp'+i));
+  for(let x=1;x<=45;x++){raw[x].part=pt[x];raw[x].s=wh*zh[x-1]+wb*zb[x-1]+wc*zc[x-1]+we*ze[x-1]+wp[pt[x]]}
   return raw;
 }
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
@@ -299,19 +300,59 @@ function renderData(){
   $('recent').innerHTML=draws.slice(-10).reverse().map(d=>`<li><span class="n">${d.n}회</span>${d.nums.map(x=>ball(x)).join('')}<span class="plus">+</span>${ball(d.b)}</li>`).join('');
 }
 
+/* ---------------- 출현 분포 6파트 ---------------- */
+const PNAME=['파트1 (가장 적게)','파트2','파트3','파트4','파트5','파트6 (가장 많이)'];
+const PCOL=['#2f6fd6','#6f9be0','#a9bfe6','#f0b0a8','#e47a6e','#d64545'];
+// cnt[1..45] → {part[1..45] (0~5), mu, sd, cuts}
+function partsOf(cnt,mode){
+  const v=[];for(let x=1;x<=45;x++)v.push(cnt[x]);
+  const mu=v.reduce((a,b)=>a+b,0)/45,sd=Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/45)||1,part=[];
+  if(mode==='q'){const ord=Array.from({length:45},(_,i)=>i+1).sort((p,q)=>cnt[p]-cnt[q]||p-q);ord.forEach((x,r)=>part[x]=Math.min(5,Math.floor(r*6/45)));
+    const cuts=[];for(let p=1;p<6;p++){const lo=Math.max(...ord.filter(x=>part[x]===p-1).map(x=>cnt[x])),hi=Math.min(...ord.filter(x=>part[x]===p).map(x=>cnt[x]));cuts.push((lo+hi)/2)}
+    return{part,mu,sd,cuts}}
+  const cuts=[-2,-1,0,1,2].map(k=>mu+k*sd);
+  for(let x=1;x<=45;x++){const c=cnt[x];part[x]=c<cuts[0]?0:c<cuts[1]?1:c<cuts[2]?2:c<cuts[3]?3:c<cuts[4]?4:5}
+  return{part,mu,sd,cuts};
+}
+function renderDist(){
+  const mode=$('dmode').value,cnt=Array(46).fill(0);for(const d of CD)for(const x of d.nums)cnt[x]++;
+  const{part,mu,sd,cuts}=partsOf(cnt,mode),nx=ASOF==null?null:draws[ASOF],nset=new Set(nx?nx.nums:[]);
+  $('dsum').textContent=`${CD.length}회까지 번호당 평균 ${mu.toFixed(1)}회, 표준편차 ${sd.toFixed(1)}회 · 최소 ${Math.min(...cnt.slice(1))}회, 최대 ${Math.max(...cnt.slice(1))}회`;
+  // 히스토그램 + 정규곡선
+  const svg=$('dchart'),W=Math.max(svg.clientWidth||600,280),H=280,m={l:34,r:12,t:14,b:26};
+  const lo=Math.min(...cnt.slice(1),mu-3*sd),hi=Math.max(...cnt.slice(1),mu+3*sd);
+  const bw=Math.max(1,Math.round(sd/2)),b0=Math.floor(lo/bw)*bw,nb=Math.ceil((hi-b0+1)/bw);
+  const bins=Array(nb).fill(0).map(()=>[]);for(let x=1;x<=45;x++)bins[Math.min(nb-1,Math.floor((cnt[x]-b0)/bw))].push(x);
+  const pdf=t=>45*bw/(sd*Math.sqrt(2*Math.PI))*Math.exp(-(((t-mu)/sd)**2)/2);
+  const ymax=Math.max(...bins.map(b=>b.length),pdf(mu))*1.15,X=t=>m.l+(t-b0)/(nb*bw)*(W-m.l-m.r),Y=v=>H-m.b-v/ymax*(H-m.t-m.b);
+  const T=ticks(0,ymax,4);let s=T.out.filter(t=>t<=ymax).map(t=>`<line class="gridl" x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-4}" y="${Y(t)+4}" text-anchor="end">${t}</text>`).join('');
+  bins.forEach((b,i)=>{if(!b.length)return;const t0=b0+i*bw,pc=PCOL[part[b[0]]];
+    s+=`<rect x="${X(t0)+1}" width="${Math.max(1,X(t0+bw)-X(t0)-2)}" y="${Y(b.length)}" height="${Y(0)-Y(b.length)}" fill="${pc}" opacity=".85"><title>${t0}~${t0+bw-1}회: ${b.join(', ')}</title></rect>`});
+  const XT=ticks(b0,b0+nb*bw,Math.max(3,Math.floor(W/90)));s+=XT.out.map(t=>`<text x="${X(t)}" y="${H-6}" text-anchor="middle">${t}회</text>`).join('');
+  let d='';for(let k=0;k<=120;k++){const t=b0+k/120*nb*bw;d+=(k?'L':'M')+X(t).toFixed(1)+','+Y(pdf(t)).toFixed(1)}
+  s+=`<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`;
+  cuts.forEach((c,i)=>{s+=`<line x1="${X(c)}" x2="${X(c)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-dasharray="4 3" opacity=".6"/>`+(mode==='z'?`<text x="${X(c)}" y="${m.t-2}" text-anchor="middle">${['-2σ','-1σ','평균','+1σ','+2σ'][i]}</text>`:'')});
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML=s;
+  // 파트별 번호
+  $('dparts').innerHTML=PNAME.map((nm,p)=>{const xs=[];for(let x=1;x<=45;x++)if(part[x]===p)xs.push(x);xs.sort((a,b)=>cnt[b]-cnt[a]||a-b);
+    const rng=xs.length?`${Math.min(...xs.map(x=>cnt[x]))}~${Math.max(...xs.map(x=>cnt[x]))}회`:'';
+    const hit=xs.filter(x=>nset.has(x)).length;
+    return `<div class="pcard" style="--pc:${PCOL[p]}"><div class="h"><b>${nm}</b><span>${xs.length}개 · ${rng}</span></div><div class="balls">${xs.map(x=>`<span class="pb${nset.has(x)?' hit':''}">${ball(x)}<small>${cnt[x]}</small></span>`).join('')||'<span class="note">해당 번호 없음</span>'}</div>${nx?`<div class="note">다음 ${nx.n}회 당첨번호 ${hit}개</div>`:''}</div>`}).join('');
+}
+
 /* ---------------- 화면 전환 ---------------- */
-const VIEWS=['pick','trend','candle','data'];
+const VIEWS=['pick','trend','candle','dist','data'];
 let view='pick';
 function render(){
   $('status').textContent=`${N}회까지 당첨번호 반영 · ${N+1}회 분석`+(N>baseLast?` (직접 추가 ${N-baseLast}회 포함)`:'');
   for(const v of VIEWS)$('v-'+v).hidden=v!==view;
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  if(view==='trend'||view==='candle')setCD();
-  if(view==='pick')renderPick();else if(view==='trend')renderTrend();else if(view==='candle')renderCandle();else renderData();
+  if(view==='trend'||view==='candle'||view==='dist')setCD();
+  if(view==='pick')renderPick();else if(view==='trend')renderTrend();else if(view==='candle')renderCandle();else if(view==='dist')renderDist();else renderData();
 }
 function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'pick';render()}
 addEventListener('hashchange',route);
-let rw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==rw){rw=w;if(view==='trend'||view==='candle')render()}});ro.observe(document.body);
+let rw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==rw){rw=w;if(view==='trend'||view==='candle'||view==='dist')render()}});ro.observe(document.body);
 
 $('cend').innerHTML=Array.from({length:10},(_,k)=>`<option value="${k}">${k}끝 (${Array.from({length:45},(_,i)=>i+1).filter(x=>x%10===k).join('·')})</option>`).join('');
 document.addEventListener('input',e=>{if(SET_IDS.includes(e.target.id)){if(e.target.id==='trrange')Z.trend=null;if(e.target.id==='crange'||e.target.id==='cunit')Z.candle=null;saveSettings();seed=s0;render()}});
