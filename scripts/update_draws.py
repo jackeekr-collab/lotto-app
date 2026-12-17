@@ -8,7 +8,12 @@ UA = {'User-Agent': 'Mozilla/5.0 (lotto-app updater)'}
 def get_json(url):
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=20) as r:
-        return json.loads(r.read().decode('utf-8'))
+        raw = r.read().decode('utf-8', 'replace')
+    try:
+        return json.loads(raw)
+    except ValueError:
+        head = ' '.join(raw.split())[:160]
+        raise ValueError(f'JSON이 아닌 응답: {head}')
 
 def from_dhlottery(n):
     j = get_json(f'https://www.dhlottery.co.kr/common.do?method=getLottoNumber&drwNo={n}')
@@ -59,4 +64,8 @@ def main():
     open(DATA, 'w', encoding='utf-8').write(text)
     print(f'{count + 1}~{n - 1}회 추가')
 
-main()
+if len(sys.argv) > 2 and sys.argv[1] == '--check':
+    # 저장은 하지 않고 특정 회차를 각 출처에서 가져와 본다
+    print(fetch(int(sys.argv[2])))
+else:
+    main()

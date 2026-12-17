@@ -6,6 +6,11 @@ on:
     - cron: '30 14 * * 6'   # 토요일 23:30 재시도
     - cron: '0 0 * * 0'     # 일요일 09:00 재시도
   workflow_dispatch:
+    inputs:
+      check:
+        description: '시험용: 이 회차를 가져오기만 해 봄 (비우면 평소처럼 업데이트)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -20,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: 출처 시험
+        if: ${{ inputs.check != '' }}
+        run: python3 scripts/update_draws.py --check "${{ inputs.check }}"
       - name: 빠진 회차 가져오기
         run: python3 scripts/update_draws.py
       - name: 바뀌었으면 커밋하고 Pages 다시 빌드
