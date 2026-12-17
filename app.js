@@ -7,6 +7,8 @@ const base=(window.BASE_DRAWS||'').trim().split(';').filter(Boolean).map((s,i)=>
 const baseLast=base.length;
 let extra=LS.get('lotto-extra',[]);
 let manual=LS.get('lotto-manual',{});
+let my=LS.get('lotto-my',[]);
+const PRIZE={1:'1등',2:'2등',3:'3등',4:'4등 (5만원)',5:'5등 (5천원)'};
 let draws=[],P={},B={},N=0,pastSet=new Set();
 let seed=Date.now(),s0=seed,lastGames=[];
 const KEND=[4,5,5,5,5,5,4,4,4,4];
@@ -173,7 +175,7 @@ function renderPick(){
   $('grid').innerHTML=g;
   const {out,total,neg,below,scmin,dg}=generate();lastGames=out;const fs=new Set(fixed);
   $('games').innerHTML=out.map((gm,i)=>{const c=gm.c,odd=c.filter(x=>x&1).length,sum=c.reduce((a,b)=>a+b),cons=c.filter((x,j)=>j&&x-c[j-1]===1).length;
-    return `<li><span class="gl">${String.fromCharCode(65+i)}</span><div><div class="balls">${c.map(x=>ball(x,fs.has(x)?'fix':'')).join('')}</div><div class="meta">홀짝 <b>${odd}:${6-odd}</b> · 합계 <b>${sum}</b> · 연속 <b>${cons}</b> · <span title="${gm.r.gp.join(', ')}">짝꿍 <b class="up">${gm.r.g}쌍</b></span> · <span title="${gm.r.bp.join(', ')}">안짝꿍 <b class="dn">${gm.r.b}쌍</b></span> · 점수 <b>${gm.s.toFixed(1)}</b></div></div><button type="button" class="gcp" data-cp="${i}" aria-label="${String.fromCharCode(65+i)} 조합 복사">복사</button></li>`}).join('')||`<li style="display:block"><div class="empty">조건을 모두 만족하는 조합이 없습니다. 후보 개수를 늘리거나 조건을 완화해 보세요.</div></li>`;
+    return `<li><span class="gl">${String.fromCharCode(65+i)}</span><div><div class="balls">${c.map(x=>ball(x,fs.has(x)?'fix':'')).join('')}</div><div class="meta">홀짝 <b>${odd}:${6-odd}</b> · 합계 <b>${sum}</b> · 연속 <b>${cons}</b> · <span title="${gm.r.gp.join(', ')}">짝꿍 <b class="up">${gm.r.g}쌍</b></span> · <span title="${gm.r.bp.join(', ')}">안짝꿍 <b class="dn">${gm.r.b}쌍</b></span> · 점수 <b>${gm.s.toFixed(1)}</b></div></div><div class="gbtns"><button type="button" class="gcp" data-cp="${i}" aria-label="${String.fromCharCode(65+i)} 조합 복사">복사</button><button type="button" class="gcp${mySaved(state.n,c)?' done':''}" data-sv="${i}" aria-label="${String.fromCharCode(65+i)} 조합 담기">${mySaved(state.n,c)?'담김 ✓':'담기'}</button></div></li>`}).join('')||`<li style="display:block"><div class="empty">조건을 모두 만족하는 조합이 없습니다. 후보 개수를 늘리거나 조건을 완화해 보세요.</div></li>`;
   $('gmsg').textContent=(scmin!=null?`최소 점수 ${scmin} 적용. `:'')+(out.length?`후보 ${pool.length+fixed.length}개로 만든 조합 중 조건을 모두 통과한 ${total.toLocaleString()}개에서 골랐습니다.`+(neg?` 그중 ${neg}개는 점수가 음수입니다.`:''):'조건을 모두 통과한 조합이 없습니다.');
   $('gdiag').innerHTML=out.length<num('cnt')?diagHtml(dg,out.length):'';
 }
@@ -473,13 +475,13 @@ document.addEventListener('click',e=>{const th=e.target.closest('th');if(!th)ret
   SORT[tbl.id]={col:i,dir:st&&st.col===i?-st.dir:(i===0?1:-1)};applySort(tbl)});
 
 /* ---------------- 화면 전환 ---------------- */
-const VIEWS=['trend','candle','dist','pair','ex','cand','mate','cond','pick','data'];
-const ANV=['trend','candle','dist','pair'],PICKV=['ex','cand','mate','cond','pick'],STEPS=['trend','ex','cand','mate','cond','pick'];
+const VIEWS=['trend','candle','dist','pair','ex','cand','mate','cond','pick','my','data'];
+const ANV=['trend','candle','dist','pair'],PICKV=['ex','cand','mate','cond','pick'],STEPS=['trend','ex','cand','mate','cond','pick','my'];
 let view='trend';
 // 단계 이동 버튼
 VIEWS.filter(v=>v!=='data').forEach(v=>{const si=ANV.includes(v)?0:STEPS.indexOf(v),el=$('v-'+v),nav=document.createElement('div');nav.className='stepnav';
-  const names=['1 분석 및 참고','2 제외수','3 후보 점수','4 짝꿍','5 조합 조건','6 추천 조합'];
-  nav.innerHTML=(si>0?`<a href="#${STEPS[si-1]}">◀ ${names[si-1]}</a>`:'')+(si<5?`<a class="next" href="#${STEPS[si+1]}">다음: ${names[si+1]} ▶</a>`:'');el.appendChild(nav)});
+  const names=['1 분석 및 참고','2 제외수','3 후보 점수','4 짝꿍','5 조합 조건','6 추천 조합','7 나의 선택'];
+  nav.innerHTML=(si>0?`<a href="#${STEPS[si-1]}">◀ ${names[si-1]}</a>`:'')+(si<6?`<a class="next" href="#${STEPS[si+1]}">다음: ${names[si+1]} ▶</a>`:'');el.appendChild(nav)});
 function render(){
   $('status').textContent=`${N}회까지 당첨번호 반영 · ${N+1}회 분석`+(N>baseLast?` (직접 추가 ${N-baseLast}회 포함)`:'');
   for(const v of VIEWS)$('v-'+v).hidden=v!==view;
@@ -487,7 +489,7 @@ function render(){
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===view||(an&&a.dataset.g==='an'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.querySelectorAll('#anav a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(view==='trend'||view==='candle'||view==='dist'||view==='pair')setCD();
-  if(PICKV.includes(view))renderPick();else if(view==='trend')renderTrend();else if(view==='candle')renderCandle();else if(view==='dist')renderDist();else if(view==='pair')renderPair();else renderData();
+  if(PICKV.includes(view))renderPick();else if(view==='trend')renderTrend();else if(view==='candle')renderCandle();else if(view==='dist')renderDist();else if(view==='pair')renderPair();else if(view==='my')renderMy();else renderData();
 }
 function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'trend';render();scrollTo(0,0)}
 addEventListener('hashchange',route);
@@ -516,6 +518,7 @@ function flash(btn,ok){const o=btn.dataset.lbl||(btn.dataset.lbl=btn.textContent
 $('copy').onclick=async()=>{if(!lastGames.length){flash($('copy'),false);return}
   const ok=await copyText(`${state.n}회 추천\n`+lastGames.map(gtxt).join('\n'));flash($('copy'),ok);
   if(!ok)$('gmsg').textContent='브라우저가 복사를 막았습니다. 번호를 마우스로 끌어 선택해 복사해 주세요.'};
+$('games').addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(!b)return;const g=lastGames[+b.dataset.sv];if(!g)return;const on=myToggle(state.n,g.c,'추천');b.textContent=on?'담김 ✓':'담기';b.classList.toggle('done',on)});
 $('games').addEventListener('click',async e=>{const b=e.target.closest('[data-cp]');if(!b)return;const i=+b.dataset.cp,g=lastGames[i];if(!g)return;flash(b,await copyText(gtxt(g,i)))});
 const dmsg=(t,err)=>{$('dmsg').textContent=t;$('dmsg').className='msg'+(err?' err':'')};
 function mergeDraws(list){
@@ -575,4 +578,48 @@ loadSettings();if(+$('crange').value===0)$('crange').value=300;renderMaList('tre
   $('rules').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const id=b.dataset.del;
     myRules=myRules.filter(r=>r.id!==id);delete ruleOn[id];LS.set('lotto-myrules',myRules);LS.set('lotto-rules',ruleOn);seed=s0;render()});
 })();
+
+/* ---------------- 7 나의 선택&조합 ---------------- */
+function myKey(c){return[...c].sort((a,b)=>a-b).join(',')}
+function mySaved(n,c){return my.some(e=>e.n===n&&myKey(e.nums)===myKey(c))}
+function mySave(){LS.set('lotto-my',my)}
+function myToggle(n,c,src){const k=myKey(c),i=my.findIndex(e=>e.n===n&&myKey(e.nums)===k);if(i>=0){my.splice(i,1);mySave();return false}
+  my.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),n,nums:[...c].sort((a,b)=>a-b),src,t:Date.now(),...(P[n]?{seen:1}:{})});mySave();return true}
+function grade(e){const w=P[e.n];if(!w)return null;const hit=e.nums.filter(x=>w.includes(x)),k=hit.length,bo=e.nums.includes(B[e.n]);
+  const r=k===6?1:k===5&&bo?2:k===5?3:k===4?4:k===3?5:0;return{r,hit,bo}}
+function myCheck(){ // 새로 발표된 회차 채점, 4등 이상이면 알림
+  const wins=[];let ch=false;
+  for(const e of my){if(e.seen||!P[e.n])continue;const g=grade(e);e.seen=1;ch=true;if(g.r&&g.r<=4)wins.push({e,g})}
+  if(ch)mySave();
+  if(!wins.length)return;
+  const best=Math.min(...wins.map(w=>w.g.r)),msg=`${wins[0].e.n}회 ${PRIZE[best]} 당첨! 나의 선택에서 확인하세요.`;
+  const bn=$('winbanner');bn.innerHTML=`🎉 ${msg} <a href="#my">보기</a> <button type="button" aria-label="닫기">✕</button>`;bn.hidden=false;
+  bn.querySelector('button').onclick=()=>{bn.hidden=true};
+  const vib=()=>{try{navigator.vibrate&&navigator.vibrate([400,150,400,150,600])}catch(e){}};vib();
+  addEventListener('pointerdown',vib,{once:true}); // 브라우저가 첫 터치 뒤에만 진동을 허락하는 경우
+  try{if('Notification'in window&&Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification('로레 당첨 알림',{body:msg,icon:'icon-192.png',vibrate:[400,150,400,150,600],tag:'win'+wins[0].e.n}))}catch(e){}
+}
+function renderMy(){
+  const nx=N+1;$('mydraw').value=$('mydraw').value||nx;$('mydraw').max=nx+5;
+  const by={};for(const e of my)(by[e.n]=by[e.n]||[]).push(e);
+  const ns=Object.keys(by).map(Number).sort((a,b)=>b-a);
+  let tot=0,won=0;
+  $('mylist').innerHTML=ns.map(n=>{const w=P[n];
+    const head=w?`<div class="mywin">당첨번호 ${w.map(x=>ball(x)).join('')} <span class="plus">+</span> ${ball(B[n])}</div>`:`<div class="note">${n===nx?'이번 주 토요일 추첨 후 자동으로 채점됩니다.':'아직 결과가 없습니다.'}</div>`;
+    const rows=by[n].sort((a,b)=>a.t-b.t).map((e,i)=>{const g=w?grade(e):null;if(g){tot++;if(g.r)won++}
+      const bl=e.nums.map(x=>ball(x,g&&g.hit.includes(x)?'hit':g?'miss':'')).join('');
+      const rk=g?(g.r?`<b class="rk r${g.r}">${PRIZE[g.r]}</b>`:`<span class="note">${g.hit.length}개 일치</span>`):'';
+      return `<li><span class="gl">${String.fromCharCode(65+i)}</span><div><div class="balls">${bl}</div><div class="meta">${e.src==='직접'?'직접 입력':'추천에서 담음'} ${rk}</div></div><button type="button" class="gcp" data-mydel="${e.id}" aria-label="삭제">삭제</button></li>`}).join('');
+    return `<section class="mygrp"><h3>${n}회 <small>${by[n].length}게임</small></h3>${head}<ol class="games">${rows}</ol></section>`}).join('')||'<p class="note">아직 담은 번호가 없습니다. 6단계 추천 조합에서 ‘담기’를 누르거나 위에서 직접 입력해 보세요.</p>';
+  $('mysum').textContent=tot?`채점된 ${tot}게임 중 ${won}게임 당첨`:'';
+  const nb=$('mynotify');if(!('Notification'in window)){nb.hidden=true}else{nb.textContent=Notification.permission==='granted'?'알림 켜짐 ✓':'당첨 알림 허용';nb.disabled=Notification.permission==='granted'}
+}
+$('myadd').onclick=()=>{const xs=[...new Set(($('mynums').value.match(/\d+/g)||[]).map(Number))].filter(x=>x>=1&&x<=45),n=Math.round(+$('mydraw').value);
+  if(xs.length!==6){$('mymsg').textContent='1~45 사이 서로 다른 번호 6개를 넣어 주세요.';return}
+  if(!(n>=1)){$('mymsg').textContent='회차를 확인해 주세요.';return}
+  if(mySaved(n,xs)){$('mymsg').textContent='이미 담긴 번호입니다.';return}
+  myToggle(n,xs,'직접');$('mynums').value='';$('mymsg').textContent=`${n}회에 담았습니다.`;renderMy()};
+$('mylist').addEventListener('click',e=>{const b=e.target.closest('[data-mydel]');if(!b)return;my=my.filter(x=>x.id!==b.dataset.mydel);mySave();renderMy()});
+$('mynotify').onclick=async()=>{try{await Notification.requestPermission()}catch(e){}renderMy()};
+myCheck();
 }
